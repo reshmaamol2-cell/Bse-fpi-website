@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: bse-fpi-server
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn server:app
