@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="mr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Screener Website</title>
+<style>
+body{font-family:Arial;background:#F4F6F9;margin:0;padding:15px}h1{text-align:center;color:#0F2A44}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:700px;margin:20px auto}
+.menu button{padding:18px;font-size:17px;font-weight:bold;border:2px solid #0F2A44;background:white;border-radius:10px}
+.menu button.active{background:#0F2A44;color:white}
+.section{display:none;background:white;padding:15px;border-radius:10px;max-width:1100px;margin:15px auto;overflow-x:auto}
+.section.active{display:block}.btn{color:white;padding:12px 18px;border:none;border-radius:8px;font-weight:bold;margin:5px;text-decoration:none;display:inline-block}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;white-space:nowrap}
+th{background:#0F2A44;color:white;padding:10px}td{padding:8px;border-bottom:1px solid #ddd;text-align:center}
+select{padding:10px;margin:5px;border-radius:6px}.green{color:green;font-weight:bold}.red{color:red;font-weight:bold}
+</style></head><body>
+<h1>Website Should Be Like This</h1>
+<div class="menu">
+<button onclick="showSection('dashboard',this)" class="active">Dashboard</button>
+<button onclick="showSection('fpi',this)">FPI Investment</button>
+<button onclick="showSection('bse1000',this)">BSE 1000</button>
+<button onclick="showSection('bsesmall',this)">BSE Small Cap</button>
+<button onclick="showSection('ma70',this)">MA 70</button>
+<button onclick="showSection('ema',this)">EMA 10 to 20</button></div>
+
+<div id="dashboard" class="section active"><h2>Dashboard</h2>
+<a class="btn" style="background:#0F2A44" target="_blank" href="https://www.bseindia.com/markets/marketinfo/bhavcopy">📥 BSE Bhavcopy</a>
+<a class="btn" style="background:#6C5CE7" target="_blank" href="https://www.fpi.nsdl.co.in/web/Reports/FPI_Fortnightly_Selection.aspx">🌍 FPI NSDL</a><br>
+<button class="btn" style="background:#00BFA6" onclick="loadFromServer()">🌐 Automatic Server Varun Data Ana</button>
+<button class="btn" style="background:#6C5CE7" id="autoBtn" onclick="toggleAuto()">🔄 Auto Refresh: OFF</button>
+<button class="btn" style="background:#E67E22" onclick="manualRefresh()">👆 Manual Refresh</button>
+<p id="serverStatus"></p><p id="lastRefreshed" style="font-weight:bold;color:#0F2A44"></p><p id="nextRefresh"></p>
+<h4>Upload System</h4><p>Upload BSE Bhavcopy CSV</p><input type="file" id="bseFile" accept=".csv"><p id="bseStatus"></p>
+<p>Upload NSDL FPI CSV</p><input type="file" id="fpiFile" accept=".csv"><p id="fpiStatus"></p>
+<button class="btn" style="background:#0F2A44" onclick="mergeData()">🔗 Link Both & Show All Stocks</button>
+<div id="mergedTable"></div><div id="dashboardTable"></div></div>
+
+<div id="fpi" class="section"><h2>FPI Investment</h2>
+<b>Sector:</b><select id="sectorSelect" onchange="loadIndustry()"></select>
+<b>Industry:</b><select id="industrySelect" onchange="loadFpiStock()"></select><div id="fpiTable"></div></div>
+
+<div id="bse1000" class="section"><h2>BSE 1000</h2>
+<b>Sector:</b><select id="bse1000Sector" onchange="loadBse1000Industry()"></select>
+<b>Industry:</b><select id="bse1000Industry" onchange="loadBse1000Stock()"></select><div id="bse1000Table"></div></div>
+
+<div id="bsesmall" class="section"><h2>BSE Small Cap</h2>
+<b>Sector:</b><select id="bsesmallSector" onchange="loadBseSmallIndustry()"></select>
+<b>Industry:</b><select id="bsesmallIndustry" onchange="loadBseSmallStock()"></select><div id="bsesmallTable"></div></div>
+
+<div id="ma70" class="section"><h2>MA 70</h2><div id="ma70Table"></div></div>
+<div id="ema" class="section"><h2>EMA 10 to 20</h2><div id="emaTable"></div></div>
+
+<script>
+const SERVER_URL="https://bse-fpi-server.onrender.com";
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const SECTOR_INDUSTRY={
+"Financial Services":["Bank","NBFC","Insurance","Housing Finance"],
+"Information Technology":["IT Services","IT Software"],
+"Oil, Gas & Consumable Fuels":["Refinery","Gas Distribution","Coal"],
+"Fast Moving Consumer Goods":["FMCG Food","Cigarettes"],
+"Automobile and Auto Components":["Commercial Vehicle","Passenger Vehicle","Two Wheeler","Auto Components"],
+"Healthcare":["Pharma","Hospital"],
+"Metals & Mining":["Steel","Mining"],
+"Power":["Power Generation","Power Distribution"],
+"Construction":["Construction","Infrastructure"],
+"Consumer Services":["Retail","Hotel"],
+"Telecommunication":["Telecom Service"],
+"Chemicals":["Specialty Chemicals","Paints"],
+"Capital Goods":["Engineering","Defence"],
+"Consumer Durables":["Consumer Electronics","Luggage"],
+"Realty":["Real Estate"],"Textiles":["Textiles"],
+"Media, Entertainment & Publishing":["Broadcasting","Film"],
+"Construction Materials":["Cement"],"Services":["Logistics"],
+"Forest Materials":["Paper"],"Diversified":["Diversified"],"Others":["Others"]};
+/* [Sector,Industry,Stock,CMP,Group,FPI-Dec]  B=BSE1000 S=BSE Small Cap */
+const RAW=[
+["Financial Services","Bank","HDFC Bank",1680,"B",5200],["Financial Services","Bank","ICICI Bank",1240,"B",4800],
+["Financial Services","Bank","State Bank of India",820,"B",3100],["Financial Services","Bank","Axis Bank",1120,"B",2600],
+["Financial Services","Bank","Kotak Mahindra Bank",1780,"B",2400],["Financial Services","Bank","Bank of Baroda",268.90,"B",2100],
+["Financial Services","Bank","Punjab National Bank",105,"B",1500],["Financial Services","Bank","Canara Bank",108,"B",1300],
+["Financial Services","NBFC","Bajaj Finance",7200,"B",2900],["Financial Services","NBFC","Cholamandalam Investment",1320,"B",1100],
+["Financial Services","Insurance","HDFC Life",650,"B",900],["Financial Services","Insurance","SBI Life",1480,"B",850],
+["Financial Services","Housing Finance","LIC Housing Finance",620,"B",700],
+["Information Technology","IT Services","TCS",4120,"B",4500],["Information Technology","IT Services","Infosys",1860,"B",4200],
+["Information Technology","IT Services","HCL Technologies",1640,"B",2100],["Information Technology","IT Services","Wipro",545,"B",1600],
+["Information Technology","IT Services","Tech Mahindra",1680,"B",1400],["Information Technology","IT Services","LTIMindtree",5850,"B",950],
+["Oil, Gas & Consumable Fuels","Refinery","Reliance Industries",2980,"B",6800],
+["Oil, Gas & Consumable Fuels","Refinery","ONGC",268,"B",1900],["Oil, Gas & Consumable Fuels","Refinery","BPCL",318,"B",1200],
+["Oil, Gas & Consumable Fuels","Refinery","Indian Oil Corporation",142,"B",1100],
+["Oil, Gas & Consumable Fuels","Gas Distribution","GAIL India",212,"B",900],
+["Oil, Gas & Consumable Fuels","Coal","Coal India",412,"B",1700],
+["Fast Moving Consumer Goods","Cigarettes","ITC",512,"B",3600],
+["Fast Moving Consumer Goods","FMCG Food","Hindustan Unilever",2680,"B",2800],
+["Fast Moving Consumer Goods","FMCG Food","Nestle India",2480,"B",1500],
+["Fast Moving Consumer Goods","FMCG Food","Britannia Industries",5980,"B",800],
+["Fast Moving Consumer Goods","FMCG Food","Tata Consumer Products",1120,"B",950],
+["Automobile and Auto Components","Passenger Vehicle","Maruti Suzuki",12480,"B",2600],
+["Automobile and Auto Components","Passenger Vehicle","Mahindra & Mahindra",2980,"B",2400],
+["Automobile and Auto Components","Passenger Vehicle","Tata Motors",985,"B",2200],
+["Automobile and Auto Components","Commercial Vehicle","Ashok Leyland",192.35,"B",1100],
+["Automobile and Auto Components","Two Wheeler","Hero MotoCorp",5480,"B",1300],
+["Automobile and Auto Components","Two Wheeler","Bajaj Auto",9680,"B",1700],
+["Automobile and Auto Components","Two Wheeler","TVS Motor Company",2680,"B",1200],
+["Healthcare","Pharma","Sun Pharmaceutical",1780,"B",2300],["Healthcare","Pharma","Dr Reddys Laboratories",1280,"B",1100],
+["Healthcare","Pharma","Cipla",1520,"B",1050],["Healthcare","Pharma","Divi's Laboratories",5820,"B",900],
+["Healthcare","Hospital","Apollo Hospitals",6980,"B",850],["Healthcare","Hospital","Max Healthcare",1080,"B",700],
+["Metals & Mining","Steel","Tata Steel",162,"B",1800],["Metals & Mining","Steel","JSW Steel",982,"B",1500],
+["Metals & Mining","Mining","Hindalco Industries",682,"B",1400],["Metals & Mining","Mining","Vedanta",462,"B",1300],
+["Power","Power Generation","NTPC",362,"B",2100],["Power","Power Generation","Tata Power",428.60,"B",450],
+["Power","Power Generation","Power Grid Corporation",322,"B",1600],["Power","Power Distribution","Adani Power",642,"B",900],
+["Construction","Infrastructure","Larsen & Toubro",3580,"B",3400],
+["Construction","Construction","DLF",842,"B",1100],
+["Consumer Services","Retail","Titan Company",3420,"B",1900],["Consumer Services","Retail","Trent",7120,"B",1600],
+["Consumer Services","Hotel","Indian Hotels Company",782,"B",900],
+["Telecommunication","Telecom Service","Bharti Airtel",1640,"B",3800],
+["Telecommunication","Telecom Service","Vodafone Idea",8.40,"B",600],
+["Chemicals","Paints","Asian Paints",2480,"B",1700],["Chemicals","Specialty Chemicals","Pidilite Industries",3120,"B",800],
+["Capital Goods","Engineering","Siemens India",7240,"B",1100],["Capital Goods","Defence","Hindustan Aeronautics",4480,"B",1400],
+["Capital Goods","Defence","Bharat Electronics",282,"B",1500],
+["Construction Materials","Cement","UltraTech Cement",11280,"B",1800],
+["Construction Materials","Cement","Ambuja Cements",582,"B",900],
+["Realty","Real Estate","Godrej Properties",2980,"B",950],
+["Services","Logistics","Adani Ports",1280,"B",1700],
+["Diversified","Diversified","Adani Enterprises",3120,"B",1500],
+/* BSE Small Cap */
+["Information Technology","IT Services","Tejas Networks",268.40,"S",400],
+["Consumer Durables","Luggage","Safari Industries",198.75,"S",380],
+["Textiles","Textiles","Trident Ltd",185.60,"S",620],
+["Financial Services","Bank","Karnataka Bank",212,"S",420],["Financial Services","Bank","South Indian Bank",28.50,"S",310],
+["Financial Services","NBFC","Manappuram Finance",182,"S",380],["Financial Services","NBFC","Muthoot Finance",1980,"S",650],
+["Automobile and Auto Components","Auto Components","Motherson Sumi Wiring",62,"S",340],
+["Automobile and Auto Components","Auto Components","Sona BLW Precision",682,"S",520],
+["Healthcare","Pharma","Granules India",562,"S",410],["Healthcare","Pharma","Laurus Labs",542,"S",460],
+["Healthcare","Hospital","Aster DM Healthcare",442,"S",390],
+["Metals & Mining","Steel","Jindal Stainless",782,"S",580],["Metals & Mining","Mining","NMDC",238,"S",610],
+["Power","Power Generation","SJVN",112,"S",360],["Power","Power Generation","NHPC",92,"S",480],
+["Construction","Construction","NBCC India",108,"S",430],["Construction","Infrastructure","IRCON International",242,"S",390],
+["Consumer Services","Retail","Vedant Fashions",1080,"S",320],["Consumer Services","Hotel","Chalet Hotels",882,"S",300],
+["Chemicals","Specialty Chemicals","Deepak Nitrite",2680,"S",440],["Chemicals","Paints","Berger Paints",542,"S",510],
+["Capital Goods","Engineering","KEC International",882,"S",470],["Capital Goods","Defence","Mazagon Dock Shipbuilders",4280,"S",720],
+["Capital Goods","Defence","Garden Reach Shipbuilders",1780,"S",540],
+["Construction Materials","Cement","JK Cement",4480,"S",420],["Construction Materials","Cement","Ramco Cements",982,"S",350],
+["Realty","Real Estate","Sobha Ltd",1680,"S",380],["Realty","Real Estate","Brigade Enterprises",1280,"S",410],
+["Textiles","Textiles","Welspun Living",162,"S",330],["Textiles","Textiles","Arvind Ltd",382,"S",360],
+["Media, Entertainment & Publishing","Broadcasting","Dish TV India",12.80,"S",180],
+["Media, Entertainment & Publishing","Film","PVR Inox",1480,"S",340],
+["Services","Logistics","Container Corporation",842,"S",560],["Services","Logistics","Blue Dart Express",6880,"S",290],
+["Forest Materials","Paper","JK Paper",412,"S",260],["Others","Others","IRCTC",842,"S",680],
+["Oil, Gas & Consumable Fuels","Gas Distribution","Mahanagar Gas",1380,"S",370],
+["Fast Moving Consumer Goods","FMCG Food","Godrej Consumer Products",1280,"S",690],
+["Consumer Durables","Consumer Electronics","Dixon Technologies",14880,"S",810],
+["Consumer Durables","Consumer Electronics","Amber Enterprises",6880,"S",520]
+];
+const DATA=RAW.map((r,i)=>{
+let fpi={};MONTHS.forEach((m,j)=>{fpi[m]=Math.round(r[5]*(0.38+j*0.056))});
+return{sector:r[0],industry:r[1],stock:r[2],cmp:r[3],group:r[4]=='B'?'BSE1000':'BSESMALL',
+ma70:+(r[3]*0.93).toFixed(2),ema10:+(r[3]*0.985).toFixed(2),ema20:+(r[3]*(i%3?0.97:0.995)).toFixed(2),fpi};
+});
+let bseStocks=[],fpiBySector={};
+function showSection(id,btn){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));
+document.getElementById(id).classList.add('active');btn.classList.add('active');window.scrollTo(0,220);}
+function monthTable(list){if(!list.length)return '<p>Ya Sector / Industry madhe stock nahi</p>';
+let h='<p><b>Total Stock: '+list.length+'</b></p><table><tr><th>Sector</th><th>Industry</th><th>Stock</th><th>CMP</th>'+MONTHS.map(m=>`<th>${m} FPI</th>`).join('')+'</tr>';
+list.forEach(s=>{h+=`<tr><td>${s.sector}</td><td>${s.industry}</td><td>${s.stock}</td><td>${s.cmp}</td>`+MONTHS.map(m=>`<td>${s.fpi[m]}</td>`).join('')+'</tr>'});
+return h+'</table>';}
+function fillSector(id){document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+Object.keys(SECTOR_INDUSTRY).map(s=>`<option>${s}</option>`).join('');}
+function fillIndustry(a,b){const sector=document.getElementById(a).value;let ind=sector=='ALL'?Object.values(SECTOR_INDUSTRY).flat():(SECTOR_INDUSTRY[sector]||[]);
+document.getElementById(b).innerHTML='<option value="ALL">All Industry</option>'+ind.map(i=>`<option>${i}</option>`).join('');}
+function filterList(group,a,b){const sector=document.getElementById(a).value;const industry=document.getElementById(b).value;
+return DATA.filter(d=>(!group||d.group==group)&&(sector=='ALL'||d.sector==sector)&&(industry=='ALL'||d.industry==industry));}
+function loadIndustry(){fillIndustry('sectorSelect','industrySelect');loadFpiStock();}
+function loadFpiStock(){document.getElementById('fpiTable').innerHTML=monthTable(filterList(null,'sectorSelect','industrySelect'));}
+function loadBse1000Industry(){fillIndustry('bse1000Sector','bse1000Industry');loadBse1000Stock();}
+function loadBse1000Stock(){document.getElementById('bse1000Table').innerHTML=monthTable(filterList('BSE1000','bse1000Sector','bse1000Industry'));}
+function loadBseSmallIndustry(){fillIndustry('bsesmallSector','bsesmallIndustry');loadBseSmallStock();}
+function loadBseSmallStock(){document.getElementById('bsesmallTable').innerHTML=monthTable(filterList('BSESMALL','bsesmallSector','bsesmallIndustry'));}
+async function loadFromServer(){document.getElementById('serverStatus').innerText='Server varun data yetoy...';
+try{const res=await fetch(SERVER_URL+'/api/stocks');const data=await res.json();
+bseStocks=data.stocks;fpiBySector=data.fpiBySector;
+document.getElementById('serverStatus').innerText='Server varun ale: '+bseStocks.length+' stocks | Date: '+data.date;
+mergeData();updateDateTime('Server Auto');}catch(e){document.getElementById('serverStatus').innerText='Server chalu nahi. Upload system vapra.';}}
+function mergeData(){if(!bseStocks.length){alert('Adhi BSE data ana');return;}
+let html='<table><tr><th>Code</th><th>Stock</th><th>CMP</th><th>Volume</th><th>Sector</th><th>Industry</th><th>FPI Cr</th></tr>';
+bseStocks.forEach(s=>{html+=`<tr><td>${s.code}</td><td>${s.name}</td><td>${s.cmp}</td><td>${s.vol}</td><td>${s.sector||'Others'}</td><td>${s.industry||'Others'}</td><td>${fpiBySector[s.sector]??'-'}</td></tr>`;});
+document.getElementById('mergedTable').innerHTML=html+'</table>';}
+document.getElementById('bseFile').addEventListener('change',function(e){const reader=new FileReader();
+reader.onload=function(ev){const lines=ev.target.result.trim().split('\n');const headers=lines[0].split(',').map(h=>h.trim());
+const iCode=headers.findIndex(h=>['FinInstrmId','SC_CODE'].includes(h));
+const iName=headers.findIndex(h=>['TckrSymb','SC_NAME','FinInstrmNm'].includes(h));
+const iClose=headers.findIndex(h=>['ClsPric','CLOSE'].includes(h));
+const iVol=headers.findIndex(h=>['TtlTradgVol','NO_OF_SHRS'].includes(h));
+bseStocks=[];for(let i=1;i<lines.length;i++){const c=lines[i].split(',');if(c[iCode])bseStocks.push({code:c[iCode].trim(),name:c[iName],cmp:parseFloat(c[iClose]),vol:parseFloat(c[iVol])});}
+document.getElementById('bseStatus').innerText='BSE Stocks loaded: '+bseStocks.length;};reader.readAsText(e.target.files[0]);});
+document.getElementById('fpiFile').addEventListener('change',function(e){const reader=new FileReader();
+reader.onload=function(ev){const lines=ev.target.result.trim().split('\n');fpiBySector={};
+for(let i=1;i<lines.length;i++){const c=lines[i].split(',');const sector=c[0]?.trim();const amount=parseFloat(c[1]);
+if(sector&&!isNaN(amount))fpiBySector[sector]=amount;}
+document.getElementById('fpiStatus').innerText='FPI Sectors loaded: '+Object.keys(fpiBySector).length;};reader.readAsText(e.target.files[0]);});
+function renderAll(){document.getElementById('dashboardTable').innerHTML=monthTable(DATA);
+fillSector('sectorSelect');fillSector('bse1000Sector');fillSector('bsesmallSector');
+loadIndustry();loadBse1000Industry();loadBseSmallIndustry();
+let ma='<table><tr><th>Stock</th><th>CMP</th><th>MA 70</th><th>Signal</th></tr>';
+DATA.forEach(s=>{ma+=`<tr><td>${s.stock}</td><td>${s.cmp}</td><td>${s.ma70}</td><td class="green">ABOVE MA70</td></tr>`});
+document.getElementById('ma70Table').innerHTML=ma+'</table>';
+let em='<table><tr><th>Stock</th><th>CMP</th><th>EMA 10</th><th>EMA 20</th><th>Signal</th></tr>';
+DATA.forEach(s=>{em+=`<tr><td>${s.stock}</td><td>${s.cmp}</td><td>${s.ema10}</td><td>${s.ema20}</td><td class="${s.ema10>s.ema20?'green':'red'}">${s.ema10>s.ema20?'BULLISH':'BEARISH'}</td></tr>`});
+document.getElementById('emaTable').innerHTML=em+'</table>';}
+function updateDateTime(type){const dt=new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+document.getElementById('lastRefreshed').innerText='Last Refreshed: '+dt+' IST ('+type+')';}
+function manualRefresh(){renderAll();updateDateTime('Manual');}
+let autoTimer=null,secondsLeft=3600;
+function toggleAuto(){const b=document.getElementById('autoBtn');
+if(autoTimer===null){b.innerText='🔄 Auto Refresh: ON';b.style.background='#00BFA6';secondsLeft=3600;
+autoTimer=setInterval(()=>{secondsLeft--;document.getElementById('nextRefresh').innerText='Next Auto Refresh in: '+Math.floor(secondsLeft/60)+':'+String(secondsLeft%60).padStart(2,'0');
+if(secondsLeft<=0){renderAll();updateDateTime('Auto');secondsLeft=3600;}},1000);}
+else{clearInterval(autoTimer);autoTimer=null;b.innerText='🔄 Auto Refresh: OFF';b.style.background='#6C5CE7';document.getElementById('nextRefresh').innerText='';}}
+window.onload=function(){renderAll();updateDateTime('Page Open');};
+</script></body></html>
