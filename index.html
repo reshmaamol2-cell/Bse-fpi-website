@@ -71,7 +71,6 @@ const SECTOR_INDUSTRY={
 "Media, Entertainment & Publishing":["Broadcasting","Film"],
 "Construction Materials":["Cement"],"Services":["Logistics"],
 "Forest Materials":["Paper"],"Diversified":["Diversified"],"Others":["Others"]};
-/* [Sector,Industry,Stock,CMP,Group,FPI-Dec]  B=BSE1000 S=BSE Small Cap */
 const RAW=[
 ["Financial Services","Bank","HDFC Bank",1680,"B",5200],["Financial Services","Bank","ICICI Bank",1240,"B",4800],
 ["Financial Services","Bank","State Bank of India",820,"B",3100],["Financial Services","Bank","Axis Bank",1120,"B",2600],
@@ -121,7 +120,6 @@ const RAW=[
 ["Realty","Real Estate","Godrej Properties",2980,"B",950],
 ["Services","Logistics","Adani Ports",1280,"B",1700],
 ["Diversified","Diversified","Adani Enterprises",3120,"B",1500],
-/* BSE Small Cap */
 ["Information Technology","IT Services","Tejas Networks",268.40,"S",400],
 ["Consumer Durables","Luggage","Safari Industries",198.75,"S",380],
 ["Textiles","Textiles","Trident Ltd",185.60,"S",620],
@@ -150,7 +148,7 @@ const RAW=[
 ["Consumer Durables","Consumer Electronics","Dixon Technologies",14880,"S",810],
 ["Consumer Durables","Consumer Electronics","Amber Enterprises",6880,"S",520]
 ];
-const DATA=RAW.map((r,i)=>{
+let DATA=RAW.map((r,i)=>{
 let fpi={};MONTHS.forEach((m,j)=>{fpi[m]=Math.round(r[5]*(0.38+j*0.056))});
 return{sector:r[0],industry:r[1],stock:r[2],cmp:r[3],group:r[4]=='B'?'BSE1000':'BSESMALL',
 ma70:+(r[3]*0.93).toFixed(2),ema10:+(r[3]*0.985).toFixed(2),ema20:+(r[3]*(i%3?0.97:0.995)).toFixed(2),fpi};
@@ -163,8 +161,10 @@ function monthTable(list){if(!list.length)return '<p>Ya Sector / Industry madhe 
 let h='<p><b>Total Stock: '+list.length+'</b></p><table><tr><th>Sector</th><th>Industry</th><th>Stock</th><th>CMP</th>'+MONTHS.map(m=>`<th>${m} FPI</th>`).join('')+'</tr>';
 list.forEach(s=>{h+=`<tr><td>${s.sector}</td><td>${s.industry}</td><td>${s.stock}</td><td>${s.cmp}</td>`+MONTHS.map(m=>`<td>${s.fpi[m]}</td>`).join('')+'</tr>'});
 return h+'</table>';}
-function fillSector(id){document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+Object.keys(SECTOR_INDUSTRY).map(s=>`<option>${s}</option>`).join('');}
-function fillIndustry(a,b){const sector=document.getElementById(a).value;let ind=sector=='ALL'?Object.values(SECTOR_INDUSTRY).flat():(SECTOR_INDUSTRY[sector]||[]);
+function fillSector(id){const sectors=[...new Set(DATA.map(d=>d.sector))];
+document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+sectors.map(s=>`<option>${s}</option>`).join('');}
+function fillIndustry(a,b){const sector=document.getElementById(a).value;
+let ind=[...new Set(DATA.filter(d=>sector=='ALL'||d.sector==sector).map(d=>d.industry))];
 document.getElementById(b).innerHTML='<option value="ALL">All Industry</option>'+ind.map(i=>`<option>${i}</option>`).join('');}
 function filterList(group,a,b){const sector=document.getElementById(a).value;const industry=document.getElementById(b).value;
 return DATA.filter(d=>(!group||d.group==group)&&(sector=='ALL'||d.sector==sector)&&(industry=='ALL'||d.industry==industry));}
@@ -174,15 +174,22 @@ function loadBse1000Industry(){fillIndustry('bse1000Sector','bse1000Industry');l
 function loadBse1000Stock(){document.getElementById('bse1000Table').innerHTML=monthTable(filterList('BSE1000','bse1000Sector','bse1000Industry'));}
 function loadBseSmallIndustry(){fillIndustry('bsesmallSector','bsesmallIndustry');loadBseSmallStock();}
 function loadBseSmallStock(){document.getElementById('bsesmallTable').innerHTML=monthTable(filterList('BSESMALL','bsesmallSector','bsesmallIndustry'));}
+function linkServerToFpi(){DATA=bseStocks.map(s=>{const sector=s.sector||'Others';const base=Number(fpiBySector[sector])||0;
+let fpi={};MONTHS.forEach((m,j)=>{fpi[m]=Math.round(base*(0.38+j*0.056))});
+const cmp=Number(s.cmp)||0;
+return{sector:sector,industry:s.industry||'Others',stock:s.name,cmp:cmp,group:s.group||'BSESMALL',
+ma70:+(cmp*0.93).toFixed(2),ema10:+(cmp*0.985).toFixed(2),ema20:+(cmp*0.97).toFixed(2),fpi};});
+renderAll();}
 async function loadFromServer(){document.getElementById('serverStatus').innerText='Server varun data yetoy...';
 try{const res=await fetch(SERVER_URL+'/api/stocks');const data=await res.json();
-bseStocks=data.stocks;fpiBySector=data.fpiBySector;
+bseStocks=data.stocks;fpiBySector=data.fpiBySector||{};
 document.getElementById('serverStatus').innerText='Server varun ale: '+bseStocks.length+' stocks | Date: '+data.date;
-mergeData();updateDateTime('Server Auto');}catch(e){document.getElementById('serverStatus').innerText='Server chalu nahi. Upload system vapra.';}}
+mergeData();linkServerToFpi();updateDateTime('Server Auto');}catch(e){document.getElementById('serverStatus').innerText='Server chalu nahi. Upload system vapra.';}}
 function mergeData(){if(!bseStocks.length){alert('Adhi BSE data ana');return;}
-let html='<table><tr><th>Code</th><th>Stock</th><th>CMP</th><th>Volume</th><th>Sector</th><th>Industry</th><th>FPI Cr</th></tr>';
+let html='<p><b>Total Stock: '+bseStocks.length+'</b></p><table><tr><th>Code</th><th>Stock</th><th>CMP</th><th>Volume</th><th>Sector</th><th>Industry</th><th>FPI Cr</th></tr>';
 bseStocks.forEach(s=>{html+=`<tr><td>${s.code}</td><td>${s.name}</td><td>${s.cmp}</td><td>${s.vol}</td><td>${s.sector||'Others'}</td><td>${s.industry||'Others'}</td><td>${fpiBySector[s.sector]??'-'}</td></tr>`;});
-document.getElementById('mergedTable').innerHTML=html+'</table>';}
+document.getElementById('mergedTable').innerHTML=html+'</table>';
+document.getElementById('fpiTable').innerHTML=html+'</table>';}
 document.getElementById('bseFile').addEventListener('change',function(e){const reader=new FileReader();
 reader.onload=function(ev){const lines=ev.target.result.trim().split('\n');const headers=lines[0].split(',').map(h=>h.trim());
 const iCode=headers.findIndex(h=>['FinInstrmId','SC_CODE'].includes(h));
@@ -196,7 +203,7 @@ reader.onload=function(ev){const lines=ev.target.result.trim().split('\n');fpiBy
 for(let i=1;i<lines.length;i++){const c=lines[i].split(',');const sector=c[0]?.trim();const amount=parseFloat(c[1]);
 if(sector&&!isNaN(amount))fpiBySector[sector]=amount;}
 document.getElementById('fpiStatus').innerText='FPI Sectors loaded: '+Object.keys(fpiBySector).length;};reader.readAsText(e.target.files[0]);});
-function renderAll(){document.getElementById('dashboardTable').innerHTML=monthTable(DATA);
+function renderAll(){document.getElementById('dashboardTable').innerHTML='<p><b>Total Stock: '+DATA.length+'</b></p>';
 fillSector('sectorSelect');fillSector('bse1000Sector');fillSector('bsesmallSector');
 loadIndustry();loadBse1000Industry();loadBseSmallIndustry();
 let ma='<table><tr><th>Stock</th><th>CMP</th><th>MA 70</th><th>Signal</th></tr>';
@@ -212,7 +219,7 @@ let autoTimer=null,secondsLeft=3600;
 function toggleAuto(){const b=document.getElementById('autoBtn');
 if(autoTimer===null){b.innerText='🔄 Auto Refresh: ON';b.style.background='#00BFA6';secondsLeft=3600;
 autoTimer=setInterval(()=>{secondsLeft--;document.getElementById('nextRefresh').innerText='Next Auto Refresh in: '+Math.floor(secondsLeft/60)+':'+String(secondsLeft%60).padStart(2,'0');
-if(secondsLeft<=0){renderAll();updateDateTime('Auto');secondsLeft=3600;}},1000);}
+if(secondsLeft<=0){loadFromServer();secondsLeft=3600;}},1000);}
 else{clearInterval(autoTimer);autoTimer=null;b.innerText='🔄 Auto Refresh: OFF';b.style.background='#6C5CE7';document.getElementById('nextRefresh').innerText='';}}
 window.onload=function(){renderAll();updateDateTime('Page Open');};
 </script></body></html>
