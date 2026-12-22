@@ -59,7 +59,7 @@ def build():
         stocks[isin] = {"name": (x.get("NAME OF COMPANY") or "").strip(),
             "symbol": (x.get("SYMBOL") or "").strip(), "isin": isin,
             "sector": sector.get(isin), "nse": True, "bse": False,
-            "bse_code": None, "cmp": None, "vol": None}
+            "bse_code": None, "code": None, "cmp": None, "vol": None}
     bd, brows = bse_bhav()
     for x in brows:
         isin = (x.get("ISIN") or "").strip()
@@ -67,9 +67,10 @@ def build():
         s = stocks.setdefault(isin, {"name": (x.get("FinInstrmNm") or x.get("TckrSymb") or "").strip(),
             "symbol": (x.get("TckrSymb") or "").strip(), "isin": isin,
             "sector": sector.get(isin), "nse": False, "bse": False,
-            "bse_code": None, "cmp": None, "vol": None})
+            "bse_code": None, "code": None, "cmp": None, "vol": None})
         s["bse"] = True
         s["bse_code"] = (x.get("FinInstrmId") or "").strip()
+        s["code"] = s["bse_code"]
         try: s["cmp"] = float(x["ClsPric"])
         except Exception: pass
         try: s["vol"] = float(x["TtlTradgVol"])
@@ -84,10 +85,11 @@ def build():
         try: s["vol"] = float((x.get("TTL_TRD_QNTY") or "").strip())
         except Exception: pass
     out = sorted(stocks.values(), key=lambda s: s["name"])
-    return {"bse_date": bd, "nse_date": nd, "count": len(out),
+    return {"date": bd, "bse_date": bd, "nse_date": nd, "count": len(out),
             "nse_count": sum(s["nse"] for s in out),
             "bse_count": sum(s["bse"] for s in out),
-            "sector_count": sum(bool(s["sector"]) for s in out), "stocks": out}
+            "sector_count": sum(bool(s["sector"]) for s in out),
+            "fpiBySector": {}, "stocks": out}
 
 @app.route("/")
 def home(): return "FPI Server chalu aahe. /api/stocks vapra"
