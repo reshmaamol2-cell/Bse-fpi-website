@@ -10,8 +10,13 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
      "Referer": "https://www.bseindia.com/", "Accept": "*/*"}
 
 def rows(url):
-    r = requests.get(url, headers=H, timeout=60)
-    return list(csv.DictReader(io.StringIO(r.text))) if r.status_code == 200 else []
+    try:
+        r = requests.get(url, headers=H, timeout=60)
+        if r.status_code == 200 and "," in r.text[:500]:
+            return list(csv.DictReader(io.StringIO(r.text)))
+    except Exception:
+        pass
+    return []
 
 def bse_bhav():
     for i in range(1, 12):
@@ -39,8 +44,14 @@ def nse_bhav():
 
 def build():
     sector = {}
-    for x in rows("https://archives.nseindia.com/content/indices/ind_nifty1000list.csv"):
-        sector[x["ISIN Code"].strip()] = x["Industry"].strip()
+    for name in ["ind_nifty1000list", "ind_nifty1000_list", "ind_niftytotalmarket_list"]:
+        for base in ["https://archives.nseindia.com/content/indices/",
+                     "https://www.niftyindices.com/IndexConstituent/"]:
+            for x in rows(base + name + ".csv"):
+                try:
+                    sector[x["ISIN Code"].strip()] = x["Industry"].strip()
+                except Exception:
+                    pass
     stocks = {}
     for x in rows("https://archives.nseindia.com/content/equities/EQUITY_L.csv"):
         isin = (x.get(" ISIN NUMBER") or x.get("ISIN NUMBER") or "").strip()
