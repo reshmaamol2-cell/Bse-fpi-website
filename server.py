@@ -6,8 +6,9 @@ from flask_cors import CORS
 
 app = Flask(__name__)
 CORS(app)
-H = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.bseindia.com/",
-     "Origin": "https://www.bseindia.com", "Accept": "application/json"}
+H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+     "Referer": "https://www.bseindia.com/", "Origin": "https://www.bseindia.com",
+     "Accept": "application/json, text/plain, */*"}
 SECTORS = ["Automobile and Auto Components","Capital Goods","Chemicals",
 "Construction","Construction Materials","Consumer Durables","Consumer Services",
 "Diversified","Fast Moving Consumer Goods","Financial Services","Forest Materials",
@@ -17,7 +18,7 @@ SECTORS = ["Automobile and Auto Components","Capital Goods","Chemicals",
 CACHE = {"t": 0, "data": None}
 
 def bhavcopy():
-    for i in range(7):
+    for i in range(10):
         d = date.today() - timedelta(days=i)
         url = f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{d:%Y%m%d}_F_0000.CSV"
         try:
@@ -38,10 +39,10 @@ def scrips(sector):
     return j.get("Table", j if isinstance(j, list) else [])
 
 def build():
-    if CACHE["data"] and time.time() - CACHE["t"] < 21600:
+    if CACHE["data"] and CACHE["data"]["count"] and time.time() - CACHE["t"] < 21600:
         return CACHE["data"]
     dt, prices = bhavcopy()
-    stocks, seen = [], set()
+    stocks, seen, errors = [], set(), []
     for sector in SECTORS:
         try:
             for s in scrips(sector):
@@ -49,22 +50,19 @@ def build():
                 if not code or code in seen: continue
                 seen.add(code)
                 p = prices.get(code, {})
-                stocks.append({
-                    "code": code,
+                stocks.append({"code": code,
                     "name": (s.get("Issuer_Name") or s.get("Scrip_Name") or "").strip(),
-                    "symbol": (s.get("scrip_id") or "").strip(),
-                    "sector": sector,
+                    "symbol": (s.get("scrip_id") or "").strip(), "sector": sector,
                     "industry": (s.get("INDUSTRY") or s.get("Industry") or sector),
-                    "group": (s.get("GROUP") or ""),
-                    "mktcap": s.get("Mktcap"),
+                    "group": (s.get("GROUP") or ""), "mktcap": s.get("Mktcap"),
                     "cmp": float(p["ClsPric"]) if p.get("ClsPric") else None,
-                    "vol": float(p["TtlTradgVol"]) if p.get("TtlTradgVol") else None,
-                })
+                    "vol": float(p["TtlTradgVol"]) if p.get("TtlTradgVol") else None})
         except Exception as e:
-            print("sector fail", sector, e)
+            errors.append(sector + ": " + str(e)[:200])
     stocks.sort(key=lambda x: -(x["mktcap"] or 0))
-    CACHE.update(t=time.time(), data={"date": dt, "count": len(stocks), "stocks": stocks})
-    return CACHE["data"]
+    data = {"date": dt, "count": len(stocks), "errors": errors[:3], "stocks": stocks}
+    CACHE.update(t=time.time(), data=data)
+    return data
 
 @app.route("/")
 def home(): return "BSE FPI Server chalu aahe. /api/stocks vapra"
@@ -73,6 +71,21 @@ def home(): return "BSE FPI Server chalu aahe. /api/stocks vapra"
 def stocks():
     try: return jsonify(build())
     except Exception as e: return jsonify({"error": str(e), "stocks": []}), 500
+
+@app.route("/api/debug")
+def debug():
+    out = {}
+    s = requests.Session(); s.headers.update(H)
+    try:
+        r = s.get("https://www.bseindia.com/", timeout=30)
+        out["home"] = [r.status_code, len(r.content)]
+    except Exception as e: out["home"] = str(e)[:200]
+    try:
+        r = s.get("https://api.bseindia.com/BseIndiaAPI/api/ListofScripData_new/w",
+            params={"Group":"","Scripcode":"","industry":"Power","segment":"Equity","status":"Active"}, timeout=60)
+        out["api"] = [r.status_code, r.text[:300]]
+    except Exception as e: out["api"] = str(e)[:200]
+    return jsonify(out)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
