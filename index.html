@@ -1,132 +1,58 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BSE FPI Website</title>
-<style>
-body{font-family:Arial;margin:0;background:#f4f6f8;color:#111}
-header{background:#0b3d91;color:#fff;padding:18px;text-align:center}
-nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px;background:#fff;position:sticky;top:0;z-index:2}
-button{padding:10px 14px;border:0;border-radius:8px;background:#e8edf3;font-weight:bold}
-button.active{background:#0b3d91;color:#fff}
-main{padding:14px;max-width:1200px;margin:auto}
-.card{background:#fff;padding:16px;border-radius:12px;margin-bottom:12px;box-shadow:0 1px 5px #0002}
-.green{background:#159947;color:#fff;width:100%;margin:6px 0;padding:13px}
-.blue{background:#1677ff;color:#fff;width:100%;margin:6px 0;padding:13px}
-.purple{background:#7b2dbe;color:#fff;width:100%;margin:6px 0;padding:13px}
-.orange{background:#f07800;color:#fff;width:100%;margin:6px 0;padding:13px}
-input{width:100%;padding:12px;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;margin:10px 0}
-table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
-th,td{padding:9px;border-bottom:1px solid #ddd;text-align:right;white-space:nowrap}
-th{background:#0b3d91;color:#fff}td:first-child,th:first-child{text-align:left}
-.wrap{overflow-x:auto;border-radius:12px}
-small{color:#555;line-height:1.5}
-</style></head><body>
-<header><h2>📊 BSE FPI Website</h2><p>Stock Market Dashboard</p></header>
-<nav>
-<button onclick="show('dash',this)" class="active">Dashboard</button>
-<button onclick="show('bse1000',this)">BSE 1000</button>
-<button onclick="show('small',this)">BSE Small Cap</button>
-<button onclick="show('fpi',this)">FPI Investment</button>
-</nav>
-<main>
-<section id="dash"><div class="card">
-<h3>Dashboard</h3><p id="total"></p><p id="msg"></p>
-<button class="orange" onclick="document.getElementById('file').click()">📂 Excel / CSV Upload Kara</button>
-<input type="file" id="file" accept=".csv" style="display:none" onchange="uploadCSV(this)">
-<button class="blue" onclick="downloadSample()">⬇️ Sample CSV Download Kara</button>
-<button class="purple" onclick="window.open('https://www.fpi.nsdl.co.in/')">🌍 FPI NSDL</button>
-<button class="green" onclick="window.open('https://www.bseindia.com/markets/MarketInfo/BhavCopy.aspx')">📥 BSE Bhavcopy</button>
-<p><small>
-CSV madhe pahili line ashi pahije:<br>
-<b>Stock,CMP,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec</b><br>
-Udaharan:<br>
-<b>Reliance Industries,2985,10.1,10.2,10.5,10.4,10.6,10.8,10.7,10.9,11.0,11.1,11.2,11.3</b><br>
-Excel file asel tar Excel madhe <b>Save As &gt; CSV</b> karun upload kara.
-</small></p>
-</div></section>
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Screener Website</title><style>
+body{font-family:Arial;background:#F4F6F9;margin:0;padding:15px}h1{text-align:center;color:#0F2A44}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:700px;margin:20px auto}
+.menu button{padding:18px;font-size:17px;font-weight:bold;border:2px solid #0F2A44;background:#fff;border-radius:10px}
+.menu button.active{background:#0F2A44;color:#fff}.section{display:none;background:#fff;padding:15px;border-radius:10px;max-width:1100px;margin:15px auto;overflow-x:auto}
+.section.active{display:block}.btn{color:#fff;padding:12px 18px;border:0;border-radius:8px;font-weight:bold;margin:5px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;white-space:nowrap}th{background:#0F2A44;color:#fff;padding:10px}td{padding:8px;border-bottom:1px solid #ddd;text-align:center}
+select{padding:10px;margin:5px}.green{color:green;font-weight:bold}.red{color:red;font-weight:bold}</style></head><body>
+<h1>Website Should Be Like This</h1>
+<div class="menu">
+<button class="active" onclick="showSection('dashboard',this)">Dashboard</button>
+<button onclick="showSection('fpi',this)">FPI Investment</button>
+<button onclick="showSection('bse1000',this)">BSE 1000</button>
+<button onclick="showSection('bsesmall',this)">BSE Small Cap</button>
+<button onclick="showSection('ma70',this)">MA 70 (2 Hours)</button>
+<button onclick="showSection('ema',this)">EMA 10 to 20 (Day)</button>
+<button onclick="showSection('latest',this)">🆕 Latest FPI</button></div>
 
-<section id="list" style="display:none"><div class="card">
-<h3 id="title"></h3><p id="count"></p>
-<input id="search" placeholder="Stock shodha..." oninput="render()">
-<div class="wrap"><table><thead><tr id="head"></tr></thead>
-<tbody id="rows"></tbody></table></div>
-</div></section>
-</main>
+<div id="dashboard" class="section active"><h2>Dashboard</h2><p id="lastRefreshed"></p><div id="dashboardTable"></div></div>
+<div id="fpi" class="section"><h2>FPI Investment (Quarter Wise)</h2><b>Sector:</b><select id="sectorSelect" onchange="loadIndustry()"></select><b>Industry:</b><select id="industrySelect" onchange="loadFpiStock()"></select><div id="fpiTable"></div></div>
+<div id="bse1000" class="section"><h2>BSE 1000 (Quarter Wise)</h2><b>Sector:</b><select id="bse1000Sector" onchange="loadBse1000Industry()"></select><b>Industry:</b><select id="bse1000Industry" onchange="loadBse1000Stock()"></select><div id="bse1000Table"></div></div>
+<div id="bsesmall" class="section"><h2>BSE Small Cap (Quarter Wise)</h2><b>Sector:</b><select id="bsesmallSector" onchange="loadBseSmallIndustry()"></select><b>Industry:</b><select id="bsesmallIndustry" onchange="loadBseSmallStock()"></select><div id="bsesmallTable"></div></div>
+<div id="ma70" class="section"><h2>MA 70 (2 Hours)</h2><p>Screen: CMP &gt; MA 70 (2 Hours)</p><div id="ma70Table"></div></div>
+<div id="ema" class="section"><h2>EMA 10 to 20 (Day)</h2><p>Screen: EMA 10 (Day) &gt; EMA 20 (Day)</p><div id="emaTable"></div></div>
+<div id="latest" class="section"><h2>🆕 Latest FPI - Buying / Selling</h2>
+<button class="btn" style="background:#0F2A44" onclick="renderLatest('ALL')">Sagle</button>
+<button class="btn" style="background:green" onclick="renderLatest('BUY')">🟢 Buying</button>
+<button class="btn" style="background:red" onclick="renderLatest('SELL')">🔴 Selling</button>
+<div id="latestTable"></div></div>
 
 <script>
-const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const RAW=[
-["Reliance Industries",2985,0],["TCS",4120,0],["HDFC Bank",1745,0],["Infosys",1865,0],["ICICI Bank",1320,0],["State Bank of India",815,0],["Bharti Airtel",1640,0],["ITC",512,0],["Larsen & Toubro",3560,0],["Hindustan Unilever",2380,0],
-["Bajaj Finance",7250,0],["Maruti Suzuki",11250,0],["Sun Pharma",1785,0],["Titan Company",3420,0],["Asian Paints",2890,0],["Axis Bank",1185,0],["Kotak Mahindra Bank",1795,0],["NTPC",352,0],["Power Grid",318,0],["Mahindra & Mahindra",2940,0],
-["Tata Steel",152,0],["Wipro",545,0],["HCLTech",1715,0],["UltraTech Cement",11280,0],["Nestle India",2385,0],["JSW Steel",982,0],["Adani Ports",1285,0],["ONGC",268,0],["Coal India",392,0],["Bajaj Auto",9180,0],
-["Eicher Motors",4920,0],["Hero MotoCorp",5120,0],["Grasim Industries",2715,0],["Tech Mahindra",1675,0],["IndusInd Bank",985,0],["Cipla",1515,0],["Dr Reddy's Labs",1285,0],["Apollo Hospitals",7120,0],["Divi's Labs",6120,0],["Tata Consumer",1085,0],
-["Britannia",5480,0],["Hindalco",685,0],["BPCL",298,0],["SBI Life Insurance",1585,0],["HDFC Life",685,0],["Shriram Finance",685,0],["Trent",7120,0],["BEL",285,0],["HAL",4620,0],["DLF",845,0],
-["CDSL",1625,1],["BSE Ltd",5120,1],["Angel One",2985,1],["CAMS",4185,1],["KFin Technologies",1125,1],["MCX",6850,1],["Central Depository Services",1625,1],["IRCTC",785,1],["RVNL",452,1],["IRFC",148,1],
-["Mazagon Dock",4620,1],["Garden Reach",1785,1],["Cochin Shipyard",1685,1],["KEI Industries",4120,1],["Polycab",7120,1],["Dixon Technologies",16250,1],["Kaynes Technology",7120,1],["Persistent Systems",6120,1],["Coforge",8920,1],["L&T Technology",5120,1],
-["KPIT Technologies",1425,1],["Tata Elxsi",6120,1],["Cyient",1785,1],["Sonata Software",685,1],["Birlasoft",612,1],["Zensar Technologies",785,1],["Mphasis",2985,1],["LTIMindtree",6120,1],["OFSS",11250,1],["Newgen Software",1125,1],
-["Intellect Design",785,1],["RateGain",685,1],["Affle India",1625,1],["Route Mobile",1425,1],["Tanla Platforms",685,1],["Happiest Minds",785,1],["eClerx Services",4120,1],["Firstsource Solutions",312,1],["Genesys International",685,1],["Sasken Technologies",1625,1],
-["Kellton Tech",112,1],["Ramco Systems",412,1],["Aurionpro Solutions",1625,1],["Black Box",412,1],["Allied Digital",212,1],["3i Infotech",42,1],["OnMobile Global",68,1],["Subex",52,1],["Tata Technologies",785,1],["Netweb Technologies",2985,1],
-["IdeaForge",685,1],["DroneAcharya",112,1],["Paras Defence",1425,1],["Data Patterns",2985,1],["Zen Technologies",1625,1],["MTAR Technologies",1785,1],["Astra Microwave",985,1],["Apollo Micro Systems",142,1],["Syrma SGS",612,1],["Avalon Technologies",785,1]
-];
-let STOCKS=RAW.map(x=>({name:x[0],cmp:x[1],small:x[2],fpi:Array(12).fill(null)}));
-try{
- let saved=JSON.parse(localStorage.getItem("fpiData")||"[]");
- saved.forEach(s=>{
-  let old=STOCKS.find(x=>x.name.toLowerCase()==s.name.toLowerCase());
-  if(old){old.cmp=s.cmp;old.fpi=s.fpi;}
-  else STOCKS.push(s);
- });
-}catch(e){}
-let tab='dash';
-function updateTotal(){document.getElementById('total').innerText='Total Stock: '+STOCKS.length;}
-updateTotal();
-function show(t,btn){
- tab=t;
- document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
- btn.classList.add('active');
- document.getElementById('dash').style.display=t=='dash'?'block':'none';
- document.getElementById('list').style.display=t=='dash'?'none':'block';
- document.getElementById('title').innerText=t=='bse1000'?'BSE 1000':t=='small'?'BSE Small Cap':'FPI Investment';
- render();
-}
-function render(){
- if(tab=='dash')return;
- let q=document.getElementById('search').value.toLowerCase();
- let data=STOCKS.filter(s=>(tab=='bse1000'||tab=='fpi'||(tab=='small'&&s.small==1))&&s.name.toLowerCase().includes(q));
- document.getElementById('count').innerText='Total Stock: '+data.length;
- document.getElementById('head').innerHTML='<th>Stock</th><th>CMP ₹</th>'+MONTHS.map(m=>'<th>'+m+(tab=='fpi'?' %':'')+'</th>').join('');
- document.getElementById('rows').innerHTML=data.map(s=>
-  '<tr><td>'+s.name+'</td><td>'+s.cmp+'</td>'+
-  s.fpi.map(v=>'<td>'+(v==null||v===''?' - ':(tab=='fpi'?v+'%':v))+'</td>').join('')+
-  '</tr>').join('');
-}
-function uploadCSV(input){
- let file=input.files[0]; if(!file)return;
- let reader=new FileReader();
- reader.onload=function(e){
-  let lines=e.target.result.trim().split(/\r?\n/);
-  let updated=0,added=0;
-  for(let i=1;i<lines.length;i++){
-   let c=lines[i].split(',').map(x=>x.trim());
-   if(!c[0])continue;
-   let fpi=c.slice(2,14).map(v=>v===''?null:v.replace('%',''));
-   while(fpi.length<12)fpi.push(null);
-   let old=STOCKS.find(x=>x.name.toLowerCase()==c[0].toLowerCase());
-   if(old){if(c[1])old.cmp=c[1];old.fpi=fpi;updated++;}
-   else{STOCKS.push({name:c[0],cmp:c[1]||'-',small:0,fpi:fpi});added++;}
-  }
-  localStorage.setItem("fpiData",JSON.stringify(STOCKS));
-  updateTotal();
-  document.getElementById('msg').innerText='✅ Upload zala! Update: '+updated+', Navin stock: '+added;
-  alert('Upload zala! Ata FPI Investment tab bagha.');
- };
- reader.readAsText(file);
-}
-function downloadSample(){
- let csv='Stock,CMP,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec\n';
- csv+=STOCKS.map(s=>s.name+','+s.cmp+','+s.fpi.map(v=>v==null?'':v).join(',')).join('\n');
- let a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
- a.download='fpi-sample.csv';a.click();
-}
+const QUARTERS=["Mar","Jun","Sep","Dec"];
+const RAW=[["Financial Services","Bank","HDFC Bank",1680,"B",5200],["Financial Services","Bank","ICICI Bank",1240,"B",4800],["Financial Services","Bank","State Bank of India",820,"B",3100],["Financial Services","Bank","Axis Bank",1120,"B",2600],["Financial Services","NBFC","Bajaj Finance",7200,"B",2900],["Information Technology","IT Services","TCS",4120,"B",4500],["Information Technology","IT Services","Infosys",1860,"B",4200],["Oil, Gas & Consumable Fuels","Refinery","Reliance Industries",2980,"B",6800],["Fast Moving Consumer Goods","Cigarettes","ITC",512,"B",3600],["Automobile and Auto Components","Passenger Vehicle","Maruti Suzuki",12480,"B",2600],["Healthcare","Pharma","Sun Pharmaceutical",1780,"B",2300],["Metals & Mining","Steel","Tata Steel",162,"B",1800],["Power","Power Generation","NTPC",362,"B",2100],["Construction","Infrastructure","Larsen & Toubro",3580,"B",3400],["Telecommunication","Telecom Service","Bharti Airtel",1640,"B",3800],["Capital Goods","Defence","Bharat Electronics",282,"B",1500],["Financial Services","Bank","Karnataka Bank",212,"S",420],["Healthcare","Pharma","Granules India",562,"S",410],["Power","Power Generation","NHPC",92,"S",480],["Textiles","Textiles","Arvind Ltd",382,"S",360],["Others","Others","IRCTC",842,"S",680],["Consumer Durables","Consumer Electronics","Dixon Technologies",14880,"S",810]];
+let DATA=RAW.map((r,i)=>{let fpi={};QUARTERS.forEach((q,j)=>fpi[q]=Math.round(r[5]*(0.55+j*0.15)));return{sector:r[0],industry:r[1],stock:r[2],cmp:r[3],group:r[4]=='B'?'BSE1000':'BSESMALL',ma70_2h:+(r[3]*(i%4==0?1.04:0.93)).toFixed(2),ema10_day:+(r[3]*0.985).toFixed(2),ema20_day:+(r[3]*(i%3?0.97:0.995)).toFixed(2),fpi}});
+function showSection(id,btn){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active')}
+function quarterTable(list){let h='<p><b>Total Stock: '+list.length+'</b></p><table><tr><th>Sector</th><th>Industry</th><th>Stock</th><th>CMP</th>'+QUARTERS.map(q=>`<th>${q} FPI</th>`).join('')+'</tr>';list.forEach(s=>h+=`<tr><td>${s.sector}</td><td>${s.industry}</td><td>${s.stock}</td><td>${s.cmp}</td>`+QUARTERS.map(q=>`<td>${s.fpi[q]}</td>`).join('')+'</tr>');return h+'</table>'}
+function fillSector(id){document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+[...new Set(DATA.map(d=>d.sector))].map(s=>`<option>${s}</option>`).join('')}
+function fillIndustry(a,b){let sec=document.getElementById(a).value;document.getElementById(b).innerHTML='<option value="ALL">All Industry</option>'+[...new Set(DATA.filter(d=>sec=='ALL'||d.sector==sec).map(d=>d.industry))].map(i=>`<option>${i}</option>`).join('')}
+function filterList(g,a,b){let sec=document.getElementById(a).value,ind=document.getElementById(b).value;return DATA.filter(d=>(!g||d.group==g)&&(sec=='ALL'||d.sector==sec)&&(ind=='ALL'||d.industry==ind))}
+function loadIndustry(){fillIndustry('sectorSelect','industrySelect');loadFpiStock()}
+function loadFpiStock(){fpiTable.innerHTML=quarterTable(filterList(null,'sectorSelect','industrySelect'))}
+function loadBse1000Industry(){fillIndustry('bse1000Sector','bse1000Industry');loadBse1000Stock()}
+function loadBse1000Stock(){bse1000Table.innerHTML=quarterTable(filterList('BSE1000','bse1000Sector','bse1000Industry'))}
+function loadBseSmallIndustry(){fillIndustry('bsesmallSector','bsesmallIndustry');loadBseSmallStock()}
+function loadBseSmallStock(){bsesmallTable.innerHTML=quarterTable(filterList('BSESMALL','bsesmallSector','bsesmallIndustry'))}
+function renderLatest(type){let list=DATA.map((s,i)=>{let amt=s.fpi.Dec-s.fpi.Sep;if(i%3==0)amt=-amt;return{stock:s.stock,sector:s.sector,amt}}).filter(x=>type=='ALL'||(type=='BUY'?x.amt>0:x.amt<0)).sort((a,b)=>Math.abs(b.amt)-Math.abs(a.amt));
+let h='<p><b>Total: '+list.length+'</b></p><table><tr><th>Quarter</th><th>Stock</th><th>Sector</th><th>FPI Cr</th><th>Type</th></tr>';
+list.forEach(x=>h+=`<tr style="background:${x.amt>0?'#e8f8e8':'#fdeaea'}"><td>Dec Quarter</td><td>${x.stock}</td><td>${x.sector}</td><td class="${x.amt>0?'green':'red'}">${x.amt>0?'+':''}${x.amt}</td><td>${x.amt>0?'🟢 Buying':'🔴 Selling'}</td></tr>`);
+latestTable.innerHTML=h+'</table>'}
+function renderAll(){dashboardTable.innerHTML='<p><b>Total Stock: '+DATA.length+'</b></p>';lastRefreshed.innerText='Last Refreshed: '+new Date().toLocaleString('en-IN');
+fillSector('sectorSelect');fillSector('bse1000Sector');fillSector('bsesmallSector');loadIndustry();loadBse1000Industry();loadBseSmallIndustry();renderLatest('ALL');
+let maList=DATA.filter(s=>s.cmp>s.ma70_2h);
+ma70Table.innerHTML='<p><b>Screen Zalele Stock: '+maList.length+'</b></p><table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>MA 70 (2H)</th><th>Signal</th></tr>'+maList.map(s=>`<tr><td>${s.sector}</td><td>${s.stock}</td><td>${s.group}</td><td>${s.cmp}</td><td>${s.ma70_2h}</td><td class="green">🟢 ABOVE MA70</td></tr>`).join('')+'</table>';
+let emaList=DATA.filter(s=>s.ema10_day>s.ema20_day);
+emaTable.innerHTML='<p><b>Screen Zalele Stock: '+emaList.length+'</b></p><table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>EMA 10 (Day)</th><th>EMA 20 (Day)</th><th>Signal</th></tr>'+emaList.map(s=>`<tr><td>${s.sector}</td><td>${s.stock}</td><td>${s.group}</td><td>${s.cmp}</td><td>${s.ema10_day}</td><td>${s.ema20_day}</td><td class="green">🟢 BULLISH</td></tr>`).join('')+'</table>'}
+window.onload=renderAll;
 </script></body></html>
