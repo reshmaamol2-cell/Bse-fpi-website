@@ -1,12 +1,9 @@
-import requests, pandas as pd
-from io import StringIO
+import requests
 HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
-for name in ["bulk_deals", "block_deals"]:
-    url = f"https://www.bseindia.com/markets/equity/EQReports/{name}.aspx"
-    r = requests.get(url, headers=HEAD, timeout=30)
-    print(name, r.status_code, len(r.text))
-    tables = pd.read_html(StringIO(r.text))
-    print("tables", len(tables))
-    for i, t in enumerate(tables):
-        print(i, t.shape)
-        print(t.head(3).to_string())
+url = "https://www.bseindia.com/markets/equity/EQReports/bulk_deals.aspx"
+r = requests.get(url, headers=HEAD, timeout=30)
+print(r.status_code, len(r.text))
+for line in r.text.splitlines():
+    low = line.lower()
+    if ".js" in low or "api" in low or "ajax" in low or "controller" in low:
+        print(line.strip()[:300])
