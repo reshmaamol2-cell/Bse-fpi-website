@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulk / Block Deals</title><style>
+body{font-family:Arial;background:#F4F6F9;margin:0;padding:12px;color:#0F2A44}
+h1{text-align:center}input,select{padding:10px;margin:5px;border-radius:8px;border:1px solid #999}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+th{background:#0F2A44;color:#fff;padding:8px}td{padding:7px;border-bottom:1px solid #ddd}
+.buy{color:green;font-weight:bold}.sell{color:red;font-weight:bold}
+.wrap{overflow-x:auto}
+</style></head><body>
+<h1>Bulk / Block Deals</h1>
+<p id="info" style="text-align:center">Loading...</p>
+<div style="text-align:center">
+<input id="q" placeholder="Stock / Client shodha" oninput="show()">
+<select id="side" onchange="show()"><option value="">Sagle</option><option>BUY</option><option>SELL</option></select>
+<select id="type" onchange="show()"><option value="">Bulk + Block</option><option value="bulk">Bulk</option><option value="block">Block</option></select>
+</div>
+<div class="wrap"><table><thead><tr><th>Stock</th><th>Client</th><th>Buy/Sell</th><th>Qty</th><th>Price</th><th>Value Cr</th><th>Type</th></tr></thead>
+<tbody id="tb"></tbody></table></div>
+<script>
+let DATA=[];
+fetch("data/deals.json").then(r=>r.json()).then(d=>{DATA=d;show()});
+function show(){
+ let q=document.getElementById("q").value.toLowerCase();
+ let s=document.getElementById("side").value;
+ let t=document.getElementById("type").value;
+ let list=DATA.filter(x=>(!s||x.side==s)&&(!t||x.type==t)&&(x.symbol.toLowerCase().includes(q)||x.client.toLowerCase().includes(q)));
+ document.getElementById("info").innerText=(DATA[0]?DATA[0].date:"")+" | Total deals: "+list.length+" | Stocks: "+new Set(list.map(x=>x.symbol)).size;
+ document.getElementById("tb").innerHTML=list.map(x=>`<tr><td><b>${x.symbol}</b><br>${x.company}</td><td>${x.client}</td><td class="${x.side=="BUY"?"buy":"sell"}">${x.side}</td><td>${x.qty.toLocaleString("en-IN")}</td><td>${x.price}</td><td><b>${x.value_cr}</b></td><td>${x.type}</td></tr>`).join("");
+}
+</script></body></html>
