@@ -10,7 +10,7 @@ for name in ["bulk", "block"]:
     df.columns = [c.strip() for c in df.columns]
     for _, x in df.iterrows():
         qty = float(str(x["Quantity Traded"]).replace(",", ""))
-        price = float(str(x.iloc[5]).replace(",", ""))
+        price = float(str(x.iloc[6]).replace(",", ""))
         rows.append({
             "date": str(x["Date"]).strip(),
             "symbol": str(x["Symbol"]).strip(),
@@ -28,4 +28,5 @@ os.makedirs("data", exist_ok=True)
 with open("data/deals.json", "w") as f:
     json.dump(rows, f, indent=1)
 print("total", len(rows))
+print("stocks", len(set(d["symbol"] for d in rows)))
 print(rows[:2])
