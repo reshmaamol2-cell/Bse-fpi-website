@@ -7,6 +7,7 @@ h3{text-align:center;color:#0b2a4a}
 .tabs{display:flex;gap:6px}
 button{flex:1;padding:10px;border:0;border-radius:8px;background:#d7e3f2;font-weight:bold}
 button.on{background:#0b2a4a;color:#fff}
+#dl{width:100%;background:green;color:#fff;margin:6px 0}
 input,select{width:100%;padding:10px;margin:6px 0;box-sizing:border-box;border:1px solid #999;border-radius:8px;background:#fff}
 .row{display:flex;gap:6px}.row select{flex:1}
 .card{background:#fff;border-radius:10px;padding:12px;margin:8px 0;box-shadow:0 1px 4px #0002}
@@ -23,67 +24,75 @@ small{color:#555}
 <div class="row">
 <select id="month" onchange="render()">
 <option value="">Sagle Mahine</option>
-<option value="01">January</option><option value="02">February</option>
-<option value="03">March</option><option value="04">April</option>
-<option value="05">May</option><option value="06">June</option>
-<option value="07">July</option><option value="08">August</option>
-<option value="09">September</option><option value="10">October</option>
-<option value="11">November</option><option value="12">December</option>
+<option value="JAN">January</option><option value="FEB">February</option>
+<option value="MAR">March</option><option value="APR">April</option>
+<option value="MAY">May</option><option value="JUN">June</option>
+<option value="JUL">July</option><option value="AUG">August</option>
+<option value="SEP">September</option><option value="OCT">October</option>
+<option value="NOV">November</option><option value="DEC">December</option>
 </select>
 <select id="date" onchange="render()"><option value="">Saglya Tarikha</option></select>
 </div>
+<button id="dl" onclick="downloadCSV()">⬇ Ya Mahinyachi File Download Kara</button>
 <div id="list">Loading...</div>
 <script>
 let DATA=[],TAB='manual';
-function tab(t){TAB=t;document.querySelectorAll('button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
+function tab(t){TAB=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
 function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
-function pct(qty,total){total=Number(total)||0;if(!total)return '-';return (Math.abs(qty)/total*100).toFixed(2)+'%';}
 function getAll(){
- let all=[];
- if(Array.isArray(DATA)){all=DATA;}else{all=DATA.deals||[];}
+ let all=Array.isArray(DATA)?DATA:(DATA.deals||[]);
  let seen=new Set();
  return all.filter(x=>{let k=[x.date,x.symbol,x.client,x.side,x.qty,x.price].join('|');if(seen.has(k))return false;seen.add(k);return true;});
+}
+function filtered(){
+ let q=document.getElementById('q').value.toUpperCase();
+ let mon=document.getElementById('month').value;
+ let dt=document.getElementById('date').value;
+ return getAll().filter(x=>{
+  if(mon&&!String(x.date).toUpperCase().includes(mon))return false;
+  if(dt&&x.date!=dt)return false;
+  return !q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q);
+ });
+}
+function downloadCSV(){
+ let rows=filtered();
+ let mon=document.getElementById('month').value||'ALL';
+ let csv="date,symbol,company,client,side,qty,price,value_cr,type,is_fpi,fpi_name\n";
+ rows.forEach(d=>{csv+=[d.date,d.symbol,'"'+(d.company||'')+'"','"'+(d.client||'')+'"',d.side,d.qty,d.price,d.value_cr,d.type,d.is_fpi,'"'+(d.fpi_name||'')+'"'].join(",")+"\n";});
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='deals_'+mon+'.csv';
+ a.click();
 }
 function fillDates(){
  let dates=[...new Set(getAll().map(x=>x.date))];
  document.getElementById('date').innerHTML='<option value="">Saglya Tarikha</option>'+dates.map(d=>`<option>${d}</option>`).join('');
 }
 function render(){
- let q=document.getElementById('q').value.toUpperCase();
- let mon=document.getElementById('month').value;
- let dt=document.getElementById('date').value;
- let deals=getAll().filter(x=>{
-  let parts=String(x.date).split('/');
-  let m=parts.length>1?parts[1].padStart(2,'0'):'';
-  if(mon&&m!=mon)return false;
-  if(dt&&x.date!=dt)return false;
-  return !q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q);
- });
+ let deals=filtered();
  let el=document.getElementById('list');
  if(TAB=='fpi'){
   let m={};
   deals.filter(x=>x.is_fpi).forEach(x=>{
-   if(!m[x.symbol])m[x.symbol]={symbol:x.symbol,company:x.company,buy:0,sell:0,total:x.total_shares,rows:[]};
+   if(!m[x.symbol])m[x.symbol]={symbol:x.symbol,company:x.company,buy:0,sell:0,rows:[]};
    if(x.side=='BUY')m[x.symbol].buy+=Number(x.qty)||0;else m[x.symbol].sell+=Number(x.qty)||0;
-   if(x.total_shares)m[x.symbol].total=x.total_shares;
    m[x.symbol].rows.push(x);
   });
   let arr=Object.values(m).sort((a,b)=>(b.buy+b.sell)-(a.buy+a.sell));
   el.innerHTML=arr.length?arr.map(x=>{
    let net=x.buy-x.sell;
    return `<div class="card"><b>${x.symbol}</b> <small>${x.company||''}</small><br>
-   Buy: <span class="b">${fmt(x.buy)}</span> (${pct(x.buy,x.total)})<br>
-   Sell: <span class="s">${fmt(x.sell)}</span> (${pct(x.sell,x.total)})<br>
-   Net: <b class="${net>=0?'b':'s'}">${net>=0?'+':''}${fmt(net)} (${pct(net,x.total)})</b><br>
-   <small>100 share paiki Net: ${pct(net,x.total)}</small><hr>`+
-   x.rows.map(r=>`<small>${r.date} ${r.type} <span class="${r.side=='BUY'?'b':'s'}">${r.side}</span> ${fmt(r.qty)} (${pct(r.qty,r.total_shares)}) @ ${r.price}<br>${r.client}<br>FPI: ${r.fpi_name||''}</small><br>`).join('')+`</div>`;
+   Buy: <span class="b">${fmt(x.buy)}</span><br>
+   Sell: <span class="s">${fmt(x.sell)}</span><br>
+   Net: <b class="${net>=0?'b':'s'}">${net>=0?'+':''}${fmt(net)}</b><hr>`+
+   x.rows.map(r=>`<small>${r.date} ${r.type} <span class="${r.side=='BUY'?'b':'s'}">${r.side}</span> ${fmt(r.qty)} @ ${r.price}<br>${r.client}<br>FPI: ${r.fpi_name||''}</small><br>`).join('')+`</div>`;
   }).join(''):'Ya mahinyat FPI deal nahi';
   return;
  }
  if(TAB=='open')deals=deals.filter(x=>!x.is_fpi);
  el.innerHTML=deals.length?deals.map(x=>`<div class="card"><b>${x.symbol}</b> <small>${x.company||''}</small><br>
- <span class="${x.side=='BUY'?'b':'s'}">${x.side}</span> ${fmt(x.qty)} (${pct(x.qty,x.total_shares)}) @ ${x.price} <small>${x.date} ${x.type}</small><br>
- <small>100 share paiki: ${pct(x.qty,x.total_shares)}<br>${x.client}${x.is_fpi?'<br>FPI: '+(x.fpi_name||''):''}</small></div>`).join(''):'Ya mahinyat deal nahi';
+ <span class="${x.side=='BUY'?'b':'s'}">${x.side}</span> ${fmt(x.qty)} @ ${x.price} <small>${x.date} ${x.type}</small><br>
+ <small>${x.client}${x.is_fpi?'<br>FPI: '+(x.fpi_name||''):''}</small></div>`).join(''):'Ya mahinyat deal nahi';
 }
 fetch('data/deals.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;fillDates();render();}).catch(e=>{document.getElementById('list').innerText='Error: '+e;});
 </script></body></html>
