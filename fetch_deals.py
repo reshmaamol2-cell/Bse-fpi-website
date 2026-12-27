@@ -1,8 +1,31 @@
 import requests, pandas as pd, os, json, re
 from io import StringIO
-HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
-FPI = ["GOLDMAN SACHS","MORGAN STANLEY","BLACKROCK","VANGUARD","FIDELITY","JPMORGAN","JP MORGAN","UBS","CITIGROUP","CITIBANK","HSBC","BARCLAYS","DEUTSCHE BANK","BNP PARIBAS","SOCIETE GENERALE","CREDIT SUISSE","NOMURA","MACQUARIE","CLSA","JEFFERIES","BANK OF AMERICA","MERRILL LYNCH","WELLS FARGO","STATE STREET","NORTHERN TRUST","ABU DHABI INVESTMENT","QATAR INVESTMENT","QATAR HOLDING","GOVERNMENT OF SINGAPORE","TEMASEK","NORGES BANK","CANADA PENSION","CPPIB","ONTARIO TEACHERS","CALPERS","T ROWE PRICE","CAPITAL GROUP","CAPITAL INTERNATIONAL","WELLINGTON MANAGEMENT","ALLIANCEBERNSTEIN","PIMCO","INVESCO","FRANKLIN TEMPLETON","SCHRODERS","ABERDEEN","ABRDN","AMUNDI","ALLIANZ","LEGAL & GENERAL","AVIVA","PRUDENTIAL","MANULIFE","SUN LIFE","DWS","PINEBRIDGE","EASTSPRING","MIRAE ASSET","KOREA INVESTMENT","NATIONAL PENSION SERVICE","AUSTRALIANSUPER","AWARE SUPER","HILLHOUSE","TIGER GLOBAL","COATUE","D E SHAW","DE SHAW","CITADEL","MILLENNIUM MANAGEMENT","POINT72","TWO SIGMA","BRIDGEWATER","MARSHALL WACE","ELEVATION CAPITAL","PEAK XV","SEQUOIA CAPITAL","LIGHTSPEED","SOFTBANK","VISION FUND","PUBLIC INVESTMENT FUND","MUBADALA","KUWAIT INVESTMENT","OMERS","CDPQ","FAIRFAX","HAMBLIN WATSA","COPTHALL MAURITIUS","VALIANT","GQG PARTNERS"]
+HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9"}
+
+FPI = ["GOLDMAN SACHS","MORGAN STANLEY","BLACKROCK","VANGUARD","FIDELITY","VALIANT","JPMORGAN","JP MORGAN","CITIGROUP","HSBC","UBS","NOMURA","SOCIETE GENERALE","BNP PARIBAS","BARCLAYS","DEUTSCHE BANK","ABU DHABI","NORGES","CALIFORNIA PUBLIC","GOVERNMENT OF SINGAPORE","MONETARY AUTHORITY OF SINGAPORE","KUWAIT INVESTMENT","QATAR INVESTMENT","CANADA PENSION","OTTAWA","ALLSPRING","DIMENSIONAL","T. ROWE","WELLINGTON","CAPITAL WORLD","CAPITAL INTERNATIONAL","AMUNDI","SCHRODER","ABERDEEN","INVESCO","FRANKLIN","TEMPLETON","MATTHEWS","POLAR CAPITAL","HDFC INTERNATIONAL","ICICI PRUDENTIAL INTERNATIONAL"]
+
+session = requests.Session()
+session.headers.update(HEAD)
+try:
+    session.get("https://www.nseindia.com", timeout=20)
+except Exception as e:
+    print("home", e)
+
+cache = {}
+def total_shares(symbol):
+    if symbol in cache:
+        return cache[symbol]
+    total = 0
+    try:
+        r = session.get("https://www.nseindia.com/api/quote-equity", params={"symbol": symbol}, timeout=20)
+        print("quote", symbol, r.status_code)
+        data = r.json()
+        total = int(data.get("securityInfo", {}).get("issuedSize") or 0)
+    except Exception as e:
+        print("quote error", symbol, e)
+    cache[symbol] = total
+    return total
 
 rows = []
 for name in ["bulk", "block"]:
@@ -16,9 +39,10 @@ for name in ["bulk", "block"]:
         price = float(str(x.iloc[6]).replace(",", ""))
         client = str(x["Client Name"]).strip()
         matched = [k for k in FPI if re.search(r"\b" + re.escape(k) + r"\b", client.upper())]
+        symbol = str(x["Symbol"]).strip()
         rows.append({
             "date": str(x["Date"]).strip(),
-            "symbol": str(x["Symbol"]).strip(),
+            "symbol": symbol,
             "company": str(x["Security Name"]).strip(),
             "client": client,
             "is_fpi": bool(matched),
@@ -29,14 +53,33 @@ for name in ["bulk", "block"]:
             "value_cr": round(qty * price / 10000000, 2),
             "type": name,
             "exchange": "NSE",
-            "total_shares": 0
+            "total_shares": total_shares(symbol)
         })
 
-rows.sort(key=lambda d: d["value_cr"], reverse=True)
+# juna data joda, delete karu naka
+old = []
+if os.path.exists("data/deals.json"):
+    try:
+        old = json.load(open("data/deals.json"))
+        if isinstance(old, dict):
+            old = old.get("deals", [])
+    except Exception as e:
+        print("old", e)
+
+seen = set()
+merged = []
+for d in rows + old:
+    k = (d.get("date"), d.get("symbol"), d.get("client"), d.get("side"), d.get("qty"), d.get("price"))
+    if k in seen:
+        continue
+    seen.add(k)
+    merged.append(d)
+
+merged.sort(key=lambda d: d.get("value_cr", 0), reverse=True)
 os.makedirs("data", exist_ok=True)
-json.dump(rows, open("data/deals.json", "w"), indent=1)
-print("total", len(rows))
-print("FPI matched", sum(1 for d in rows if d["is_fpi"]))
-for d in rows:
-    if d["is_fpi"]:
-        print(d["symbol"], d["side"], d["qty"], d["client"])
+json.dump(merged, open("data/deals.json", "w"), indent=1)
+print("total", len(merged))
+print("FPI matched", sum(1 for d in merged if d.get("is_fpi")))
+for d in merged:
+    if d.get("is_fpi"):
+        print(d["symbol"], d["side"], d["qty"], d["client"], d.get("total_shares"))
