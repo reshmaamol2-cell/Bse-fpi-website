@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bulk / Block Deals</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 <style>
 body{font-family:sans-serif;background:#eef1f6;margin:8px}
 h3{text-align:center;color:#0b2a4a}
@@ -33,14 +34,14 @@ small{color:#555}
 </select>
 <select id="date" onchange="render()"><option value="">Saglya Tarikha</option></select>
 </div>
-<button id="dl" onclick="downloadCSV()">⬇ Ya Mahinyachi File Download Kara</button>
+<button id="dl" onclick="downloadExcel()">⬇ Tinhi Tab Ekach Excel File</button>
 <div id="list">Loading...</div>
 <script>
 let DATA=[],TAB='manual';
 function tab(t){TAB=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
 function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
 function getAll(){
- let all=Array.isArray(DATA)?DATA:(DATA.deals||[]);
+ let all=Array.isArray(DATA)?data:[STRIPPED]
  let seen=new Set();
  return all.filter(x=>{let k=[x.date,x.symbol,x.client,x.side,x.qty,x.price].join('|');if(seen.has(k))return false;seen.add(k);return true;});
 }
@@ -54,15 +55,26 @@ function filtered(){
   return !q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q);
  });
 }
-function downloadCSV(){
+function dealRows(rows){
+ return rows.map(d=>({Date:d.date,Symbol:d.symbol,Company:d.company,Client:d.client,Side:d.side,Qty:Number(d.qty)||0,Price:Number(d.price)||0,Value_Cr:Number(d.value_cr)||0,Type:d.type,FPI:d.is_fpi?'YES':'NO',FPI_Name:d.fpi_name||''}));
+}
+function fpiRows(rows){
+ let m={};
+ rows.filter(x=>x.is_fpi).forEach(x=>{
+  if(!m[x.symbol])m[x.symbol]={Symbol:x.symbol,Company:x.company,Buy_Qty:0,Sell_Qty:0,Net_Qty:0};
+  if(x.side=='BUY')m[x.symbol].Buy_Qty+=Number(x.qty)||0;else m[x.symbol].Sell_Qty+=Number(x.qty)||0;
+ });
+ Object.values(m).forEach(x=>x.Net_Qty=x.Buy_Qty-x.Sell_Qty);
+ return Object.values(m).sort((a,b)=>(b.Buy_Qty+b.Sell_Qty)-(a.Buy_Qty+a.Sell_Qty));
+}
+function downloadExcel(){
  let rows=filtered();
  let mon=document.getElementById('month').value||'ALL';
- let csv="date,symbol,company,client,side,qty,price,value_cr,type,is_fpi,fpi_name\n";
- rows.forEach(d=>{csv+=[d.date,d.symbol,'"'+(d.company||'')+'"','"'+(d.client||'')+'"',d.side,d.qty,d.price,d.value_cr,d.type,d.is_fpi,'"'+(d.fpi_name||'')+'"'].join(",")+"\n";});
- let a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
- a.download='deals_'+mon+'.csv';
- a.click();
+ let wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dealRows(rows)),'Manual');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(fpiRows(rows)),'FPI Net');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dealRows(rows.filter(x=>!x.is_fpi))),'Open Market');
+ XLSX.writeFile(wb,'deals_'+mon+'.xlsx');
 }
 function fillDates(){
  let dates=[...new Set(getAll().map(x=>x.date))];
@@ -72,21 +84,11 @@ function render(){
  let deals=filtered();
  let el=document.getElementById('list');
  if(TAB=='fpi'){
-  let m={};
-  deals.filter(x=>x.is_fpi).forEach(x=>{
-   if(!m[x.symbol])m[x.symbol]={symbol:x.symbol,company:x.company,buy:0,sell:0,rows:[]};
-   if(x.side=='BUY')m[x.symbol].buy+=Number(x.qty)||0;else m[x.symbol].sell+=Number(x.qty)||0;
-   m[x.symbol].rows.push(x);
-  });
-  let arr=Object.values(m).sort((a,b)=>(b.buy+b.sell)-(a.buy+a.sell));
-  el.innerHTML=arr.length?arr.map(x=>{
-   let net=x.buy-x.sell;
-   return `<div class="card"><b>${x.symbol}</b> <small>${x.company||''}</small><br>
-   Buy: <span class="b">${fmt(x.buy)}</span><br>
-   Sell: <span class="s">${fmt(x.sell)}</span><br>
-   Net: <b class="${net>=0?'b':'s'}">${net>=0?'+':''}${fmt(net)}</b><hr>`+
-   x.rows.map(r=>`<small>${r.date} ${r.type} <span class="${r.side=='BUY'?'b':'s'}">${r.side}</span> ${fmt(r.qty)} @ ${r.price}<br>${r.client}<br>FPI: ${r.fpi_name||''}</small><br>`).join('')+`</div>`;
-  }).join(''):'Ya mahinyat FPI deal nahi';
+  let arr=fpiRows(deals);
+  el.innerHTML=arr.length?arr.map(x=>`<div class="card"><b>${x.Symbol}</b> <small>${x.Company||''}</small><br>
+  Buy: <span class="b">${fmt(x.Buy_Qty)}</span><br>
+  Sell: <span class="s">${fmt(x.Sell_Qty)}</span><br>
+  Net: <b class="${x.Net_Qty>=0?'b':'s'}">${x.Net_Qty>=0?'+':''}${fmt(x.Net_Qty)}</b></div>`).join(''):'Ya mahinyat FPI deal nahi';
   return;
  }
  if(TAB=='open')deals=deals.filter(x=>!x.is_fpi);
