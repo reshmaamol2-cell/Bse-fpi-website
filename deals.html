@@ -41,7 +41,8 @@ let DATA=[],TAB='manual';
 function tab(t){TAB=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
 function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
 function getAll(){
- let all=Array.isArray(DATA)?data:[STRIPPED]
+ let all=[];
+ if(Array.isArray(DATA)){all=DATA;}else{all=DATA['deals']||[];}
  let seen=new Set();
  return all.filter(x=>{let k=[x.date,x.symbol,x.client,x.side,x.qty,x.price].join('|');if(seen.has(k))return false;seen.add(k);return true;});
 }
