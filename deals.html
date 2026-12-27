@@ -21,12 +21,13 @@ small{color:#555}
 <input id="q" placeholder="Stock shodha" oninput="render()">
 <div id="list">Loading...</div>
 <script>
-let DATA={deals:[]},TAB='manual';
+let DATA=[],TAB='manual';
 function tab(t){TAB=t;document.querySelectorAll('button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
 function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
 function render(){
  let q=document.getElementById('q').value.toUpperCase();
- let deals=(DATA.deals||[]).filter(x=>!q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q));
+ let all=Array.isArray(DATA)?DATA:(DATA.deals||[]);
+ let deals=all.filter(x=>!q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q));
  let el=document.getElementById('list');
  if(TAB=='fpi'){
   let m={};
