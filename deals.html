@@ -26,7 +26,8 @@ function tab(t){TAB=t;document.querySelectorAll('button').forEach(b=>b.classList
 function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
 function render(){
  let q=document.getElementById('q').value.toUpperCase();
- let all=Array.isArray(DATA)?DATA:(DATA.deals||[]);
+ let all=Array.isArray(DATA)?data:[STRIPPED]
+ let seen=new Set();all=all.filter(x=>{let k=[x.date,x.symbol,x.client,x.side,x.qty,x.price].join('|');if(seen.has(k))return false;seen.add(k);return true;});
  let deals=all.filter(x=>!q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q));
  let el=document.getElementById('list');
  if(TAB=='fpi'){
