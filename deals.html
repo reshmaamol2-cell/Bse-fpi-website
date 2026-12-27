@@ -1,31 +1,54 @@
-<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bulk / Block Deals</title><style>
-body{font-family:Arial;background:#F4F6F9;margin:0;padding:8px}
-h1{text-align:center;color:#0F2A44;font-size:21px}
-.tabs{display:flex;gap:5px}.tabs button{flex:1;padding:12px 2px;border:0;border-radius:9px;background:#DCE6F2;font-weight:bold;font-size:13px}
-.tabs button.active{background:#0F2A44;color:#fff}
-table{width:100%;border-collapse:collapse;background:#fff;font-size:13px;margin-top:10px}
-th{background:#0F2A44;color:#fff;padding:10px 2px}td{padding:9px 2px;border-bottom:1px solid #ddd;text-align:center}
-.buyrow{background:#E6F7E6}.sellrow{background:#FDECEC}.buy{color:green;font-weight:bold}.sell{color:red;font-weight:bold}
-.card{background:#fff;border-radius:12px;padding:14px;margin:10px 0;border-left:8px solid green}
-.card.sellcard{border-left-color:red}.line{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee}
-input{padding:11px;border-radius:8px;border:1px solid #999;width:93%;margin:10px 0}
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulk / Block Deals</title>
+<style>
+body{font-family:sans-serif;background:#eef1f6;margin:8px}
+h3{text-align:center;color:#0b2a4a}
+.tabs{display:flex;gap:6px}
+button{flex:1;padding:10px;border:0;border-radius:8px;background:#d7e3f2;font-weight:bold}
+button.on{background:#0b2a4a;color:#fff}
+input{width:100%;padding:10px;margin:8px 0;box-sizing:border-box;border:1px solid #999;border-radius:8px}
+.card{background:#fff;border-radius:10px;padding:12px;margin:8px 0;box-shadow:0 1px 4px #0002}
+.b{color:green;font-weight:bold}.s{color:red;font-weight:bold}
+small{color:#555}
 </style></head><body>
-<h1>Bulk / Block Deals</h1>
+<h3>Bulk / Block Deals</h3>
 <div class="tabs">
-<button id="b1" class="active" onclick="tab(1)">Manual</button>
-<button id="b2" onclick="tab(2)">FPI Net</button>
-<button id="b3" onclick="tab(3)">Open Market</button>
+<button id="t1" class="on" onclick="tab('manual')">Manual</button>
+<button id="t2" onclick="tab('fpi')">FPI Net</button>
+<button id="t3" onclick="tab('open')">Open Market</button>
 </div>
-<input id="q" placeholder="Stock shodha" oninput="show()">
-<div id="out">Loading...</div>
+<input id="q" placeholder="Stock shodha" oninput="render()">
+<div id="list">Loading...</div>
 <script>
-let DATA=[],TAB=1;
-fetch("data/deals.json?v="+Date.now()).then(r=>r.json()).then(d=>{DATA=d;show()});
-function tab(n){TAB=n;[1,2,3].forEach(i=>document.getElementById("b"+i).className=i==n?"active":"");show()}
-function pct(s,t){return t?Math.abs(s/t*100).toFixed(2)+"%":"--%"}
-function show(){
- let q=document.getElementById("q").value.toLowerCase();
- let list=DATA.filter(x=>x.symbol.toLowerCase().includes(q));
- if(TAB==1){
-  document.getElementById("out").innerHTML
+let DATA={deals:[]},TAB='manual';
+function tab(t){TAB=t;document.querySelectorAll('button').forEach(b=>b.classList.remove('on'));document.getElementById(t=='manual'?'t1':t=='fpi'?'t2':'t3').classList.add('on');render();}
+function fmt(n){return Math.round(Number(n)||0).toLocaleString('en-IN');}
+function render(){
+ let q=document.getElementById('q').value.toUpperCase();
+ let deals=(DATA.deals||[]).filter(x=>!q||String(x.symbol).toUpperCase().includes(q)||String(x.company).toUpperCase().includes(q));
+ let el=document.getElementById('list');
+ if(TAB=='fpi'){
+  let m={};
+  deals.filter(x=>x.is_fpi).forEach(x=>{
+   if(!m[x.symbol])m[x.symbol]={symbol:x.symbol,company:x.company,buy:0,sell:0,rows:[]};
+   if(x.side=='BUY')m[x.symbol].buy+=Number(x.qty)||0;else m[x.symbol].sell+=Number(x.qty)||0;
+   m[x.symbol].rows.push(x);
+  });
+  let arr=Object.values(m).sort((a,b)=>(b.buy+b.sell)-(a.buy+a.sell));
+  el.innerHTML=arr.length?arr.map(x=>{
+   let net=x.buy-x.sell;
+   return `<div class="card"><b>${x.symbol}</b> <small>${x.company||''}</small><br>
+   Buy: <span class="b">${fmt(x.buy)}</span> &nbsp; Sell: <span class="s">${fmt(x.sell)}</span><br>
+   Net: <b class="${net>=0?'b':'s'}">${net>=0?'+':''}${fmt(net)}</b><hr>`+
+   x.rows.map(r=>`<small>${r.date} ${r.type} <span class="${r.side=='BUY'?'b':'s'}">${r.side}</span> ${fmt(r.qty)} @ ${r.price}<br>${r.client}<br>FPI: ${r.fpi_name||''}</small><br>`).join('')+`</div>`;
+  }).join(''):'FPI deal nahi';
+  return;
+ }
+ if(TAB=='open')deals=deals.filter(x=>!x.is_fpi);
+ el.innerHTML=deals.length?deals.map(x=>`<div class="card"><b>${x.symbol}</b> <small>${x.company||''}</small><br>
+ <span class="${x.side=='BUY'?'b':'s'}">${x.side}</span> ${fmt(x.qty)} @ ${x.price} <small>${x.date} ${x.type}</small><br>
+ <small>${x.client}${x.is_fpi?'<br>FPI: '+(x.fpi_name||''):''}</small></div>`).join(''):'Deal nahi';
+}
+fetch('data/deals.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;render();}).catch(e=>{document.getElementById('list').innerText='Error: '+e;});
+</script></body></html>
