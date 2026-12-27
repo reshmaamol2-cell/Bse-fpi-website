@@ -1,47 +1,53 @@
 <!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bulk / Block Deals</title><style>
-body{font-family:Arial;background:#fff;margin:0;padding:10px;color:#111}
-h1{text-align:center;color:#0F2A44}
-table{width:100%;border-collapse:collapse;font-size:16px}
-th{background:#0F2A44;color:#fff;padding:14px}
-td{padding:13px 8px;border-bottom:1px solid #ddd;text-align:center}
-.buyrow{background:#E6F7E6}.sellrow{background:#FDECEC}
-.buy{color:green;font-weight:bold}.sell{color:red;font-weight:bold}
-small{color:#555}input,select{padding:10px;margin:5px;border-radius:8px;border:1px solid #999}
+body{font-family:Arial;background:#F4F6F9;margin:0;padding:10px}
+h1{text-align:center;color:#0F2A44;font-size:22px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;padding:13px 4px;border:0;border-radius:9px;background:#DCE6F2;font-weight:bold}
+.tabs button.active{background:#0F2A44;color:#fff}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px;margin-top:12px}
+th{background:#0F2A44;color:#fff;padding:11px 4px}td{padding:10px 4px;border-bottom:1px solid #ddd;text-align:center}
+.buyrow{background:#E6F7E6}.sellrow{background:#FDECEC}.buy{color:green;font-weight:bold}.sell{color:red;font-weight:bold}
+.card{background:#fff;border-radius:12px;padding:14px;margin:10px 0;border-left:8px solid green}
+.card.sellcard{border-left-color:red}.line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+input{padding:11px;border-radius:8px;border:1px solid #999;width:92%;margin:10px 0}
 </style></head><body>
 <h1>Bulk / Block Deals</h1>
-<p id="info" style="text-align:center">Loading...</p>
-<table><thead><tr><th>Stock</th><th>Net Cr</th><th>Type</th></tr></thead>
-<tbody id="sum"></tbody></table>
-
-<h2 style="text-align:center">Sagle Deals</h2>
-<div style="text-align:center">
-<input id="q" placeholder="Stock / Client shodha" oninput="show()">
-<select id="side" onchange="show()"><option value="">Sagle</option><option>BUY</option><option>SELL</option></select>
+<div class="tabs">
+<button id="b1" class="active" onclick="tab(1)">Manual BSE Deals</button>
+<button id="b2" onclick="tab(2)">Net Buying / Selling</button>
+<button id="b3" onclick="tab(3)">Open Market</button>
 </div>
-<table style="font-size:13px"><thead><tr><th>Stock</th><th>Client</th><th>Type</th><th>Value Cr</th></tr></thead>
-<tbody id="tb"></tbody></table>
-
+<input id="q" placeholder="Stock shodha" oninput="show()">
+<div id="out">Loading...</div>
 <script>
-let DATA=[];
-fetch("data/deals.json").then(r=>r.json()).then(d=>{DATA=d;summary();show()});
-function summary(){
- let m={};
- DATA.forEach(x=>{
-  if(!m[x.symbol])m[x.symbol]={s:x.symbol,c:x.company,net:0};
-  m[x.symbol].net += x.side=="BUY" ? x.value_cr : -x.value_cr;
- });
- let list=Object.values(m).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
- document.getElementById("info").innerText=(DATA[0]?DATA[0].date:"")+" | Deals: "+DATA.length+" | Stocks: "+list.length;
- document.getElementById("sum").innerHTML=list.map(x=>{
-  let buy=x.net>=0;
-  return `<tr class="${buy?"buyrow":"sellrow"}"><td><b>${x.s}</b><br><small>${x.c}</small></td><td class="${buy?"buy":"sell"}">${buy?"+":""}${x.net.toFixed(2)}</td><td>${buy?"🟢 Buying":"🔴 Selling"}</td></tr>`
- }).join("");
-}
+let DATA=[],TAB=1;
+fetch("data/deals.json").then(r=>r.json()).then(d=>{DATA=d;show()});
+function tab(n){TAB=n;[1,2,3].forEach(i=>document.getElementById("b"+i).className=i==n?"active":"");show()}
 function show(){
  let q=document.getElementById("q").value.toLowerCase();
- let s=document.getElementById("side").value;
- let list=DATA.filter(x=>(!s||x.side==s)&&(x.symbol.toLowerCase().includes(q)||x.client.toLowerCase().includes(q)));
- document.getElementById("tb").innerHTML=list.map(x=>`<tr class="${x.side=="BUY"?"buyrow":"sellrow"}"><td><b>${x.symbol}</b></td><td>${x.client}</td><td>${x.side=="BUY"?"🟢 Buying":"🔴 Selling"}</td><td><b>${x.value_cr}</b></td></tr>`).join("");
+ let list=DATA.filter(x=>x.symbol.toLowerCase().includes(q)||x.company.toLowerCase().includes(q));
+ if(TAB==1){
+  document.getElementById("out").innerHTML=`<table><tr><th>Date</th><th>Stock</th><th>Buying / Selling</th><th>Shares</th><th>Price</th></tr>`+
+  list.map(x=>`<tr class="${x.side=="BUY"?"buyrow":"sellrow"}"><td>${x.date}</td><td><b>${x.symbol}</b><br><small>${x.company}</small></td><td>${x.side=="BUY"?"🟢 Buying":"🔴 Selling"}</td><td>${x.qty.toLocaleString("en-IN")}</td><td>${x.price}</td></tr>`).join("")+"</table>";
+ }
+ if(TAB==2){
+  let m={};
+  list.forEach(x=>{
+   if(!m[x.symbol])m[x.symbol]={date:x.date,s:x.symbol,c:x.company,bq:0,sq:0,bc:0,sc:0};
+   if(x.side=="BUY"){m[x.symbol].bq+=x.qty;m[x.symbol].bc+=x.value_cr}
+   else{m[x.symbol].sq+=x.qty;m[x.symbol].sc+=x.value_cr}
+  });
+  let arr=Object.values(m).sort((a,b)=>Math.abs(b.bc-b.sc)-Math.abs(a.bc-a.sc));
+  document.getElementById("out").innerHTML=arr.map(x=>{
+   let net=x.bq-x.sq,buy=net>=0;
+   return `<div class="card ${buy?"":"sellcard"}"><b style="font-size:18px">${x.s}</b><br><small>${x.c} | ${x.date}</small>
+   <div class="line"><span>🟢 Ghetale</span><b class="buy">${x.bq.toLocaleString("en-IN")} shares</b></div>
+   <div class="line"><span>🔴 Vikale</span><b class="sell">${x.sq.toLocaleString("en-IN")} shares</b></div>
+   <div style="padding-top:9px" class="${buy?"buy":"sell"}">${buy?"✅ NET BUYING":"❌ NET SELLING"} : ${buy?"+":""}${net.toLocaleString("en-IN")} shares</div></div>`
+  }).join("");
+ }
+ if(TAB==3){
+  document.getElementById("out").innerHTML=`<div class="card"><b>Open Market</b><p>Date | Stock | Price Up/Down | Volume | Delivery % | Buying / Selling</p><p>He aapan pudhe add karu.</p></div>`;
+ }
 }
 </script></body></html>
