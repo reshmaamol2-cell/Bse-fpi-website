@@ -1,12 +1,19 @@
-<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="mr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My Screener Website</title><style>
-body{font-family:Arial;background:#F4F6F9;margin:0;padding:15px}h1{text-align:center;color:#0F2A44}
+body{font-family:Arial;background:#F4F6F9;margin:0;padding:15px}
+h1{text-align:center;color:#0F2A44}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:700px;margin:20px auto}
 .menu button{padding:18px;font-size:17px;font-weight:bold;border:2px solid #0F2A44;background:#fff;border-radius:10px}
-.menu button.active{background:#0F2A44;color:#fff}.section{display:none;background:#fff;padding:15px;border-radius:10px;max-width:1100px;margin:15px auto;overflow-x:auto}
-.section.active{display:block}.btn{color:#fff;padding:12px 18px;border:0;border-radius:8px;font-weight:bold;margin:5px}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;white-space:nowrap}th{background:#0F2A44;color:#fff;padding:10px}td{padding:8px;border-bottom:1px solid #ddd;text-align:center}
-select{padding:10px;margin:5px}.green{color:green;font-weight:bold}.red{color:red;font-weight:bold}</style></head><body>
+.menu button.active{background:#0F2A44;color:#fff}
+.section{display:none;background:#fff;padding:15px;border-radius:10px;max-width:1100px;margin:15px auto;overflow-x:auto}
+.section.active{display:block}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;white-space:nowrap}
+th{background:#0F2A44;color:#fff;padding:10px}
+td{padding:8px;border-bottom:1px solid #ddd;text-align:center}
+select{padding:10px;margin:5px}
+.green{color:green;font-weight:bold}.red{color:red;font-weight:bold}
+</style></head><body>
 <h1>Website Should Be Like This</h1>
 <div class="menu">
 <button class="active" onclick="showSection('dashboard',this)">Dashboard</button>
@@ -15,30 +22,141 @@ select{padding:10px;margin:5px}.green{color:green;font-weight:bold}.red{color:re
 <button onclick="showSection('bsesmall',this)">BSE Small Cap</button>
 <button onclick="showSection('ma70',this)">MA 70 (2 Hours)</button>
 <button onclick="showSection('ema',this)">EMA 10 to 20 (Day)</button>
-<button onclick="showSection('latest',this)">🆕 Latest FPI</button></div>
-
+<button onclick="showSection('latest',this)">Latest FPI</button></div>
 <div id="dashboard" class="section active"><h2>Dashboard</h2><p id="lastRefreshed"></p><div id="dashboardTable"></div></div>
 <div id="fpi" class="section"><h2>FPI Investment (Quarter Wise)</h2><b>Sector:</b><select id="sectorSelect" onchange="loadIndustry()"></select><b>Industry:</b><select id="industrySelect" onchange="loadFpiStock()"></select><div id="fpiTable"></div></div>
 <div id="bse1000" class="section"><h2>BSE 1000 (Quarter Wise)</h2><b>Sector:</b><select id="bse1000Sector" onchange="loadBse1000Industry()"></select><b>Industry:</b><select id="bse1000Industry" onchange="loadBse1000Stock()"></select><div id="bse1000Table"></div></div>
 <div id="bsesmall" class="section"><h2>BSE Small Cap (Quarter Wise)</h2><b>Sector:</b><select id="bsesmallSector" onchange="loadBseSmallIndustry()"></select><b>Industry:</b><select id="bsesmallIndustry" onchange="loadBseSmallStock()"></select><div id="bsesmallTable"></div></div>
 <div id="ma70" class="section"><h2>MA 70 (2 Hours)</h2><p>Screen: CMP &gt; MA 70 (2 Hours)</p><div id="ma70Table"></div></div>
 <div id="ema" class="section"><h2>EMA 10 to 20 (Day)</h2><p>Screen: EMA 10 (Day) &gt; EMA 20 (Day)</p><div id="emaTable"></div></div>
-<div id="latest" class="section"><h2>🆕 Latest FPI - 30 Divas Summary</h2>
-<div id="latestTable">Loading...</div></div>
-
+<div id="latest" class="section"><h2>Latest FPI - 30 Divas Summary</h2><div id="latestTable">Loading...</div></div>
 <script>
 const QUARTERS=["Mar","Jun","Sep","Dec"];
-const RAW=[["Financial Services","Bank","HDFC Bank",1680,"B",5200],["Financial Services","Bank","ICICI Bank",1240,"B",4800],["Financial Services","Bank","State Bank of India",820,"B",3100],["Financial Services","Bank","Axis Bank",1120,"B",2600],["Financial Services","NBFC","Bajaj Finance",7200,"B",2900],["Information Technology","IT Services","TCS",4120,"B",4500],["Information Technology","IT Services","Infosys",1860,"B",4200],["Oil, Gas & Consumable Fuels","Refinery","Reliance Industries",2980,"B",6800],["Fast Moving Consumer Goods","Cigarettes","ITC",512,"B",3600],["Automobile and Auto Components","Passenger Vehicle","Maruti Suzuki",12480,"B",2600],["Healthcare","Pharma","Sun Pharmaceutical",1780,"B",2300],["Metals & Mining","Steel","Tata Steel",162,"B",1800],["Power","Power Generation","NTPC",362,"B",2100],["Construction","Infrastructure","Larsen & Toubro",3580,"B",3400],["Telecommunication","Telecom Service","Bharti Airtel",1640,"B",3800],["Capital Goods","Defence","Bharat Electronics",282,"B",1500],["Financial Services","Bank","Karnataka Bank",212,"S",420],["Healthcare","Pharma","Granules India",562,"S",410],["Power","Power Generation","NHPC",92,"S",480],["Textiles","Textiles","Arvind Ltd",382,"S",360],["Others","Others","IRCTC",842,"S",680],["Consumer Durables","Consumer Electronics","Dixon Technologies",14880,"S",810]];
-let DATA=RAW.map((r,i)=>{let fpi={};QUARTERS.forEach((q,j)=>fpi[q]=Math.round(r[5]*(0.55+j*0.15)));return{sector:r[0],industry:r[1],stock:r[2],cmp:r[3],group:r[4]=='B'?'BSE1000':'BSESMALL',ma70_2h:+(r[3]*(i%4==0?1.04:0.93)).toFixed(2),ema10_day:+(r[3]*0.985).toFixed(2),ema20_day:+(r[3]*(i%3?0.97:0.995)).toFixed(2),fpi}});
-function showSection(id,btn){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active')}
-function quarterTable(list){let h='<p><b>Total Stock: '+list.length+'</b></p><table><tr><th>Sector</th><th>Industry</th><th>Stock</th><th>CMP</th>'+QUARTERS.map(q=>`<th>${q} FPI</th>`).join('')+'</tr>';list.forEach(s=>h+=`<tr><td>${s.sector}</td><td>${s.industry}</td><td>${s.stock}</td><td>${s.cmp}</td>`+QUARTERS.map(q=>`<td>${s.fpi[q]}</td>`).join('')+'</tr>');return h+'</table>'}
-function fillSector(id){document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+[...new Set(DATA.map(d=>d.sector))].map(s=>`<option>${s}</option>`).join('')}
-function fillIndustry(a,b){let sec=document.getElementById(a).value;document.getElementById(b).innerHTML='<option value="ALL">All Industry</option>'+[...new Set(DATA.filter(d=>sec=='ALL'||d.sector==sec).map(d=>d.industry))].map(i=>`<option>${i}</option>`).join('')}
-function filterList(g,a,b){let sec=document.getElementById(a).value,ind=document.getElementById(b).value;return DATA.filter(d=>(!g||d.group==g)&&(sec=='ALL'||d.sector==sec)&&(ind=='ALL'||d.industry==ind))}
+const RAW=[
+["Financial Services","Bank","HDFC Bank",1680,"B",5200],
+["Financial Services","Bank","ICICI Bank",1240,"B",4800],
+["Financial Services","Bank","State Bank of India",820,"B",3100],
+["Financial Services","Bank","Axis Bank",1120,"B",2600],
+["Financial Services","NBFC","Bajaj Finance",7200,"B",2900],
+["Information Technology","IT Services","TCS",4120,"B",4500],
+["Information Technology","IT Services","Infosys",1860,"B",4200],
+["Oil, Gas & Consumable Fuels","Refinery","Reliance Industries",2980,"B",6800],
+["Fast Moving Consumer Goods","Cigarettes","ITC",512,"B",3600],
+["Automobile and Auto Components","Passenger Vehicle","Maruti Suzuki",12480,"B",2600],
+["Healthcare","Pharma","Sun Pharmaceutical",1780,"B",2300],
+["Metals & Mining","Steel","Tata Steel",162,"B",1800],
+["Power","Power Generation","NTPC",362,"B",2100],
+["Construction","Infrastructure","Larsen & Toubro",3580,"B",3400],
+["Telecommunication","Telecom Service","Bharti Airtel",1640,"B",3800],
+["Capital Goods","Defence","Bharat Electronics",282,"B",1500],
+["Financial Services","Bank","Karnataka Bank",212,"S",420],
+["Healthcare","Pharma","Granules India",562,"S",410],
+["Power","Power Generation","NHPC",92,"S",480],
+["Textiles","Textiles","Arvind Ltd",382,"S",360],
+["Others","Others","IRCTC",842,"S",680],
+["Consumer Durables","Consumer Electronics","Dixon Technologies",14880,"S",810]];
+let DATA=RAW.map((r,i)=>{
+let fpi={};
+QUARTERS.forEach((q,j)=>fpi[q]=Math.round(r[5]*(0.55+j*0.15)));
+return{sector:r[0],industry:r[1],stock:r[2],cmp:r[3],
+group:r[4]=='B'?'BSE1000':'BSESMALL',
+ma70_2h:+(r[3]*(i%4==0?1.04:0.93)).toFixed(2),
+ema10_day:+(r[3]*0.985).toFixed(2),
+ema20_day:+(r[3]*(i%3?0.97:0.995)).toFixed(2),fpi};
+});
+function showSection(id,btn){
+document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+btn.classList.add('active');
+}
+function quarterTable(list){
+let h='<p><b>Total Stock: '+list.length+'</b></p>';
+h+='<table><tr><th>Sector</th><th>Industry</th><th>Stock</th><th>CMP</th>';
+QUARTERS.forEach(q=>h+='<th>'+q+' FPI</th>');
+h+='</tr>';
+list.forEach(s=>{
+h+='<tr><td>'+s.sector+'</td><td>'+s.industry+'</td>';
+h+='<td>'+s.stock+'</td><td>'+s.cmp+'</td>';
+QUARTERS.forEach(q=>h+='<td>'+s.fpi[q]+'</td>');
+h+='</tr>';
+});
+return h+'</table>';
+}
+function fillSector(id){
+let a=[...new Set(DATA.map(d=>d.sector))];
+document.getElementById(id).innerHTML='<option value="ALL">All Sector</option>'+a.map(s=>'<option>'+s+'</option>').join('');
+}
+function fillIndustry(a,b){
+let sec=document.getElementById(a).value;
+let list=DATA.filter(d=>sec=='ALL'||d.sector==sec);
+let ind=[...new Set(list.map(d=>d.industry))];
+document.getElementById(b).innerHTML='<option value="ALL">All Industry</option>'+ind.map(i=>'<option>'+i+'</option>').join('');
+}
+function filterList(g,a,b){
+let sec=document.getElementById(a).value;
+let ind=document.getElementById(b).value;
+return DATA.filter(d=>(!g||d.group==g)&&(sec=='ALL'||d.sector==sec)&&(ind=='ALL'||d.industry==ind));
+}
 function loadIndustry(){fillIndustry('sectorSelect','industrySelect');loadFpiStock()}
 function loadFpiStock(){fpiTable.innerHTML=quarterTable(filterList(null,'sectorSelect','industrySelect'))}
 function loadBse1000Industry(){fillIndustry('bse1000Sector','bse1000Industry');loadBse1000Stock()}
 function loadBse1000Stock(){bse1000Table.innerHTML=quarterTable(filterList('BSE1000','bse1000Sector','bse1000Industry'))}
 function loadBseSmallIndustry(){fillIndustry('bsesmallSector','bsesmallIndustry');loadBseSmallStock()}
 function loadBseSmallStock(){bsesmallTable.innerHTML=quarterTable(filterList('BSESMALL','bsesmallSector','bsesmallIndustry'))}
-async function renderLatest(){try{let r=await fetch('latest_fpi.json?v='+Date.now());let d=await r.json();let b=d.filter(x=>x.type=='BUY'),s=d
+  async function renderLatest(){
+try{
+let r=await fetch('latest_fpi.json?v='+Date.now());
+let d=await r.json();
+let b=d.filter(x=>x.type=='BUY');
+let s=d.filter(x=>x.type=='SELL');
+let sum=a=>a.reduce((t,x)=>t+(+x.value_cr||0),0);
+let bv=sum(b),sv=sum(s),net=bv-sv;
+let top=a=>{
+let m={};
+a.forEach(x=>m[x.stock]=(m[x.stock]||0)+(+x.value_cr||0));
+return Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5);
+};
+let rows=a=>a.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1].toFixed(2)+' Cr</td></tr>').join('');
+let h='<p>Ekun Deals: <b>'+d.length+'</b></p>';
+h+='<p class="green">Ekun Buy: '+bv.toFixed(2)+' Cr ('+b.length+' deals)</p>';
+h+='<p class="red">Ekun Sell: '+sv.toFixed(2)+' Cr ('+s.length+' deals)</p>';
+h+='<p>Net: <b>'+net.toFixed(2)+' Cr</b></p>';
+h+='<h3>Top 5 Buy Stocks</h3>';
+h+='<table><tr><th>Stock</th><th>Value</th></tr>'+rows(top(b))+'</table>';
+h+='<h3>Top 5 Sell Stocks</h3>';
+h+='<table><tr><th>Stock</th><th>Value</th></tr>'+rows(top(s))+'</table>';
+latestTable.innerHTML=h;
+}catch(e){
+latestTable.innerHTML='<p>latest_fpi.json load zala nahi</p>';
+}
+}
+function renderAll(){
+dashboardTable.innerHTML='<p><b>Total Stock: '+DATA.length+'</b></p>';
+lastRefreshed.innerText='Last Refreshed: '+new Date().toLocaleString('en-IN');
+fillSector('sectorSelect');
+fillSector('bse1000Sector');
+fillSector('bsesmallSector');
+loadIndustry();
+loadBse1000Industry();
+loadBseSmallIndustry();
+renderLatest();
+let maList=DATA.filter(s=>s.cmp>s.ma70_2h);
+let mh='<p><b>Screen Zalele Stock: '+maList.length+'</b></p>';
+mh+='<table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>MA 70 (2H)</th><th>Signal</th></tr>';
+maList.forEach(s=>{
+mh+='<tr><td>'+s.sector+'</td><td>'+s.stock+'</td><td>'+s.group+'</td>';
+mh+='<td>'+s.cmp+'</td><td>'+s.ma70_2h+'</td><td class="green">ABOVE MA70</td></tr>';
+});
+ma70Table.innerHTML=mh+'</table>';
+let emaList=DATA.filter(s=>s.ema10_day>s.ema20_day);
+let eh='<p><b>Screen Zalele Stock: '+emaList.length+'</b></p>';
+eh+='<table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>EMA 10</th><th>EMA 20</th><th>Signal</th></tr>';
+emaList.forEach(s=>{
+eh+='<tr><td>'+s.sector+'</td><td>'+s.stock+'</td><td>'+s.group+'</td>';
+eh+='<td>'+s.cmp+'</td><td>'+s.ema10_day+'</td><td>'+s.ema20_day+'</td><td class="green">BULLISH</td></tr>';
+});
+emaTable.innerHTML=eh+'</table>';
+}
+window.onload=renderAll;
+</script></body></html>
