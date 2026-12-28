@@ -23,11 +23,8 @@ select{padding:10px;margin:5px}.green{color:green;font-weight:bold}.red{color:re
 <div id="bsesmall" class="section"><h2>BSE Small Cap (Quarter Wise)</h2><b>Sector:</b><select id="bsesmallSector" onchange="loadBseSmallIndustry()"></select><b>Industry:</b><select id="bsesmallIndustry" onchange="loadBseSmallStock()"></select><div id="bsesmallTable"></div></div>
 <div id="ma70" class="section"><h2>MA 70 (2 Hours)</h2><p>Screen: CMP &gt; MA 70 (2 Hours)</p><div id="ma70Table"></div></div>
 <div id="ema" class="section"><h2>EMA 10 to 20 (Day)</h2><p>Screen: EMA 10 (Day) &gt; EMA 20 (Day)</p><div id="emaTable"></div></div>
-<div id="latest" class="section"><h2>🆕 Latest FPI - Buying / Selling</h2>
-<button class="btn" style="background:#0F2A44" onclick="renderLatest('ALL')">Sagle</button>
-<button class="btn" style="background:green" onclick="renderLatest('BUY')">🟢 Buying</button>
-<button class="btn" style="background:red" onclick="renderLatest('SELL')">🔴 Selling</button>
-<div id="latestTable"></div></div>
+<div id="latest" class="section"><h2>🆕 Latest FPI - 30 Divas Summary</h2>
+<div id="latestTable">Loading...</div></div>
 
 <script>
 const QUARTERS=["Mar","Jun","Sep","Dec"];
@@ -44,15 +41,4 @@ function loadBse1000Industry(){fillIndustry('bse1000Sector','bse1000Industry');l
 function loadBse1000Stock(){bse1000Table.innerHTML=quarterTable(filterList('BSE1000','bse1000Sector','bse1000Industry'))}
 function loadBseSmallIndustry(){fillIndustry('bsesmallSector','bsesmallIndustry');loadBseSmallStock()}
 function loadBseSmallStock(){bsesmallTable.innerHTML=quarterTable(filterList('BSESMALL','bsesmallSector','bsesmallIndustry'))}
-function renderLatest(type){let list=DATA.map((s,i)=>{let amt=s.fpi.Dec-s.fpi.Sep;if(i%3==0)amt=-amt;return{stock:s.stock,sector:s.sector,amt}}).filter(x=>type=='ALL'||(type=='BUY'?x.amt>0:x.amt<0)).sort((a,b)=>Math.abs(b.amt)-Math.abs(a.amt));
-let h='<p><b>Total: '+list.length+'</b></p><table><tr><th>Quarter</th><th>Stock</th><th>Sector</th><th>FPI Cr</th><th>Type</th></tr>';
-list.forEach(x=>h+=`<tr style="background:${x.amt>0?'#e8f8e8':'#fdeaea'}"><td>Dec Quarter</td><td>${x.stock}</td><td>${x.sector}</td><td class="${x.amt>0?'green':'red'}">${x.amt>0?'+':''}${x.amt}</td><td>${x.amt>0?'🟢 Buying':'🔴 Selling'}</td></tr>`);
-latestTable.innerHTML=h+'</table>'}
-function renderAll(){dashboardTable.innerHTML='<p><b>Total Stock: '+DATA.length+'</b></p>';lastRefreshed.innerText='Last Refreshed: '+new Date().toLocaleString('en-IN');
-fillSector('sectorSelect');fillSector('bse1000Sector');fillSector('bsesmallSector');loadIndustry();loadBse1000Industry();loadBseSmallIndustry();renderLatest('ALL');
-let maList=DATA.filter(s=>s.cmp>s.ma70_2h);
-ma70Table.innerHTML='<p><b>Screen Zalele Stock: '+maList.length+'</b></p><table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>MA 70 (2H)</th><th>Signal</th></tr>'+maList.map(s=>`<tr><td>${s.sector}</td><td>${s.stock}</td><td>${s.group}</td><td>${s.cmp}</td><td>${s.ma70_2h}</td><td class="green">🟢 ABOVE MA70</td></tr>`).join('')+'</table>';
-let emaList=DATA.filter(s=>s.ema10_day>s.ema20_day);
-emaTable.innerHTML='<p><b>Screen Zalele Stock: '+emaList.length+'</b></p><table><tr><th>Sector</th><th>Stock</th><th>Group</th><th>CMP</th><th>EMA 10 (Day)</th><th>EMA 20 (Day)</th><th>Signal</th></tr>'+emaList.map(s=>`<tr><td>${s.sector}</td><td>${s.stock}</td><td>${s.group}</td><td>${s.cmp}</td><td>${s.ema10_day}</td><td>${s.ema20_day}</td><td class="green">🟢 BULLISH</td></tr>`).join('')+'</table>'}
-window.onload=renderAll;
-</script></body></html>
+async function renderLatest(){try{let r=await fetch('latest_fpi.json?v='+Date.now());let d=await r.json();let b=d.filter(x=>x.type=='BUY'),s=d
