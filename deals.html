@@ -9,6 +9,8 @@ h3{text-align:center;color:#0b2a4a}
 button{flex:1;padding:10px;border:0;border-radius:8px;background:#d7e3f2;font-weight:bold}
 button.on{background:#0b2a4a;color:#fff}
 #dl{width:100%;background:green;color:#fff;margin:6px 0}
+#refresh{width:100%;background:#0b2a4a;color:#fff;margin:6px 0}
+#status{text-align:center;color:#555;font-size:13px;margin:4px 0}
 input,select{width:100%;padding:10px;margin:6px 0;box-sizing:border-box;border:1px solid #999;border-radius:8px;background:#fff}
 .row{display:flex;gap:6px}.row select{flex:1}
 .card{background:#fff;border-radius:10px;padding:12px;margin:8px 0;box-shadow:0 1px 4px #0002}
@@ -16,6 +18,8 @@ input,select{width:100%;padding:10px;margin:6px 0;box-sizing:border-box;border:1
 small{color:#555}
 </style></head><body>
 <h3>Bulk / Block Deals</h3>
+<button id="refresh" onclick="loadData(true)">🔄 Refresh Data</button>
+<div id="status">Loading...</div>
 <div class="tabs">
 <button id="t1" class="on" onclick="tab('manual')">Manual</button>
 <button id="t2" onclick="tab('fpi')">FPI Net</button>
@@ -78,8 +82,10 @@ function downloadExcel(){
  XLSX.writeFile(wb,'deals_'+mon+'.xlsx');
 }
 function fillDates(){
+ let cur=document.getElementById('date').value;
  let dates=[...new Set(getAll().map(x=>x.date))];
  document.getElementById('date').innerHTML='<option value="">Saglya Tarikha</option>'+dates.map(d=>`<option>${d}</option>`).join('');
+ document.getElementById('date').value=cur;
 }
 function render(){
  let deals=filtered();
@@ -97,5 +103,20 @@ function render(){
  <span class="${x.side=='BUY'?'b':'s'}">${x.side}</span> ${fmt(x.qty)} @ ${x.price} <small>${x.date} ${x.type}</small><br>
  <small>${x.client}${x.is_fpi?'<br>FPI: '+(x.fpi_name||''):''}</small></div>`).join(''):'Ya mahinyat deal nahi';
 }
-fetch('data/deals.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;fillDates();render();}).catch(e=>{document.getElementById('list').innerText='Error: '+e;});
+function loadData(manual){
+ let btn=document.getElementById('refresh');
+ let st=document.getElementById('status');
+ btn.disabled=true;
+ btn.innerText='⏳ Refresh hotay...';
+ fetch('data/deals.json?t='+Date.now(),{cache:'no-store'})
+ .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+ .then(d=>{
+  DATA=d;fillDates();render();
+  st.innerText='Last refresh: '+new Date().toLocaleTimeString('en-IN')+' | Total deals: '+getAll().length;
+ })
+ .catch(e=>{st.innerText='Error: '+e.message;})
+ .finally(()=>{btn.disabled=false;btn.innerText='🔄 Refresh Data';});
+}
+loadData(false);
+setInterval(()=>loadData(false),5*60*1000);
 </script></body></html>
