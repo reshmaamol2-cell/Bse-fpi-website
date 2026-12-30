@@ -3,7 +3,7 @@ from io import StringIO
 
 HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9"}
 
-FPI = ["GOLDMAN SACHS","MORGAN STANLEY","BLACKROCK","VANGUARD","FIDELITY","VALIANT","JPMORGAN","JP MORGAN","CITIGROUP","HSBC","UBS","NOMURA","SOCIETE GENERALE","BNP PARIBAS","BARCLAYS","DEUTSCHE BANK","ABU DHABI","NORGES","CALIFORNIA PUBLIC","GOVERNMENT OF SINGAPORE","MONETARY AUTHORITY OF SINGAPORE","KUWAIT INVESTMENT","QATAR INVESTMENT","CANADA PENSION","OTTAWA","ALLSPRING","DIMENSIONAL","T. ROWE","WELLINGTON","CAPITAL WORLD","CAPITAL INTERNATIONAL","AMUNDI","SCHRODER","ABERDEEN","INVESCO","FRANKLIN","TEMPLETON","MATTHEWS","POLAR CAPITAL","HDFC INTERNATIONAL","ICICI PRUDENTIAL INTERNATIONAL"]
+FPI = ["GOLDMAN SACHS","MORGAN STANLEY","BLACKROCK","VANGUARD","FIDELITY","VALIANT","JPMORGAN","JP MORGAN","CITIGROUP","CITI","HSBC","UBS","NOMURA","SOCIETE GENERALE","BNP PARIBAS","BARCLAYS","DEUTSCHE BANK","CREDIT SUISSE","MACQUARIE","CLSA","JEFFERIES","BOFA","MERRILL LYNCH","STANDARD CHARTERED","ABU DHABI","DUBAI","QATAR","KUWAIT","NORGES","NORWAY","SWEDEN","FINLAND","DENMARK","CALIFORNIA PUBLIC","GOVERNMENT OF SINGAPORE","MONETARY AUTHORITY","SINGAPORE","MAURITIUS","CAYMAN","LUXEMBOURG","IRELAND","NETHERLANDS","HONG KONG","CANADA","AUSTRALIA","JAPAN","KOREA","TAIWAN","PTE","LP","LLC","PLC","SICAV","MASTER FUND","OFFSHORE","FOREIGN","FPI","FII","COPTHALL","ALLSPRING","DIMENSIONAL","T. ROWE","WELLINGTON","CAPITAL WORLD","CAPITAL INTERNATIONAL","CAPITAL GROUP","AMUNDI","SCHRODER","ABERDEEN","INVESCO","FRANKLIN","TEMPLETON","MATTHEWS","POLAR CAPITAL","HDFC INTERNATIONAL","ICICI PRUDENTIAL INTERNATIONAL","ONTARIO","QUEBEC","BRITISH COLUMBIA","APG","PGGM","AWARE SUPER","HESTA","REST SUPER","STATE STREET","NORTHERN TRUST","BNY","BANK OF NEW YORK","ALLIANZ","AXA","LEGAL AND GENERAL","BAILLIE GIFFORD","JUPITER","THREADNEEDLE","COLUMBIA THREADNEEDLE","EASTSPRING","MANULIFE","SUN LIFE","GREAT EASTERN","PRUDENTIAL ASSURANCE"]
 
 def num(v):
     try:
@@ -11,6 +11,9 @@ def num(v):
         return n if math.isfinite(n) else 0
     except Exception:
         return 0
+
+def fpi_match(client):
+    return [k for k in FPI if re.search(r"\b" + re.escape(k) + r"\b", str(client).upper())]
 
 session = requests.Session()
 session.headers.update(HEAD)
@@ -45,7 +48,7 @@ for name in ["bulk", "block"]:
         qty = num(x["Quantity Traded"])
         price = num(x.iloc[6])
         client = str(x["Client Name"]).strip()
-        matched = [k for k in FPI if re.search(r"\b" + re.escape(k) + r"\b", client.upper())]
+        matched = fpi_match(client)
         symbol = str(x["Symbol"]).strip()
         rows.append({
             "date": str(x["Date"]).strip(),
@@ -80,6 +83,10 @@ for d in rows + old:
     d["price"] = num(d.get("price"))
     d["value_cr"] = num(d.get("value_cr")) or round(d["qty"] * d["price"] / 10000000, 2)
     d["total_shares"] = int(num(d.get("total_shares")))
+    # junya deals cha pan is_fpi navya yadine parat tapasa
+    matched = fpi_match(d.get("client", ""))
+    d["is_fpi"] = bool(matched)
+    d["fpi_name"] = matched[0] if matched else ""
     k = (d.get("date"), d.get("symbol"), d.get("client"), d.get("side"), d.get("qty"), d.get("price"))
     if k in seen:
         continue
