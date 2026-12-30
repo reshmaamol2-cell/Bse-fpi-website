@@ -29,12 +29,9 @@ small{color:#555}
 <div class="row">
 <select id="month" onchange="render()">
 <option value="">Sagle Mahine</option>
-<option value="JAN">January</option><option value="FEB">February</option>
-<option value="MAR">March</option><option value="APR">April</option>
-<option value="MAY">May</option><option value="JUN">June</option>
-<option value="JUL">July</option><option value="AUG">August</option>
-<option value="SEP">September</option><option value="OCT">October</option>
-<option value="NOV">November</option><option value="DEC">December</option>
+<option value="JAN">January</option><option value="FEB">February</option><option value="MAR">March</option><option value="APR">April</option>
+<option value="MAY">May</option><option value="JUN">June</option><option value="JUL">July</option><option value="AUG">August</option>
+<option value="SEP">September</option><option value="OCT">October</option><option value="NOV">November</option><option value="DEC">December</option>
 </select>
 <select id="date" onchange="render()"><option value="">Saglya Tarikha</option></select>
 </div>
@@ -66,11 +63,12 @@ function dealRows(rows){
 function fpiRows(rows){
  let m={};
  rows.filter(x=>x.is_fpi).forEach(x=>{
-  if(!m[x.symbol])m[x.symbol]={Symbol:x.symbol,Company:x.company,Buy_Qty:0,Sell_Qty:0,Net_Qty:0};
+  if(!m[x.symbol])m[x.symbol]={Symbol:x.symbol,Company:x.company,FPI_Name:'',Buy_Qty:0,Sell_Qty:0,Net_Qty:0,_names:new Set()};
+  if(x.fpi_name)m[x.symbol]._names.add(x.fpi_name);
   if(x.side=='BUY')m[x.symbol].Buy_Qty+=Number(x.qty)||0;else m[x.symbol].Sell_Qty+=Number(x.qty)||0;
  });
- Object.values(m).forEach(x=>x.Net_Qty=x.Buy_Qty-x.Sell_Qty);
- return Object.values(m).sort((a,b)=>(b.Buy_Qty+b.Sell_Qty)-(a.Buy_Qty+a.Sell_Qty));
+ Object.values(m).forEach(x=>{x.Net_Qty=x.Buy_Qty-x.Sell_Qty;x.FPI_Name=[...x._names].join(', ');delete x._names;});
+ return Object.values(m).filter(x=>x.Net_Qty!=0).sort((a,b)=>Math.abs(b.Net_Qty)-Math.abs(a.Net_Qty));
 }
 function downloadExcel(){
  let rows=filtered();
@@ -93,9 +91,10 @@ function render(){
  if(TAB=='fpi'){
   let arr=fpiRows(deals);
   el.innerHTML=arr.length?arr.map(x=>`<div class="card"><b>${x.Symbol}</b> <small>${x.Company||''}</small><br>
+  <small>FPI: ${x.FPI_Name||''}</small><br>
   Buy: <span class="b">${fmt(x.Buy_Qty)}</span><br>
   Sell: <span class="s">${fmt(x.Sell_Qty)}</span><br>
-  Net: <b class="${x.Net_Qty>=0?'b':'s'}">${x.Net_Qty>=0?'+':''}${fmt(x.Net_Qty)}</b></div>`).join(''):'Ya mahinyat FPI deal nahi';
+  Net: <b class="${x.Net_Qty>=0?'b':'s'}">${x.Net_Qty>=0?'+':''}${fmt(x.Net_Qty)}</b></div>`).join(''):'Ya mahinyat FPI net buy/sell nahi';
   return;
  }
  if(TAB=='open')deals=deals.filter(x=>!x.is_fpi);
